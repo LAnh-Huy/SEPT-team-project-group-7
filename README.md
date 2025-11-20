@@ -3,17 +3,17 @@
 
 # Group Information
 
-## Group-X
+## Team Project Group 7
 
 ## Members
-* Student Name 1 (sXXXXX)
-* Student Name 2 (sXXXXX)
-* Student Name 3 (sXXXXX)
-* Student Name 4 (sXXXXX)
-* Student Name 5 (sXXXXX)
+* Dang Trung Hieu (s3911594)
+* Nguyen Phan Nam (s3873792)
+* Luong Anh Huy (s3979199)
+* Pham Le Quang Minh (s4053410)
+* Tran Kiem Phuc (s3927187)
 
 ## Records
-* GitHub repository: https://github.com/xxx
-* GitHub Project Board : https://xxxx
+* GitHub repository: https://github.com/RMIT-SEPT-2025/team-project-group-7
+* GitHub Project Board: https://github.com/orgs/RMIT-SEPT-2025/projects/58
 
 See [Instructions](INSTRUCTIONS.md)
