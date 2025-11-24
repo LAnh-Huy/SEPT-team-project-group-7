@@ -1,3 +1,41 @@
+/**
+ * ============================================================================
+ * VITE CONFIGURATION - FRONTEND BUILD & DEV SERVER
+ * ============================================================================
+ * 
+ * CONNECTION ARCHITECTURE:
+ * ========================
+ * 
+ *   ┌─────────────────────────────────────────────────────────────────────┐
+ *   │                     VITE DEV SERVER (PORT 3000)                     │
+ *   │  ┌─────────────────────────────────────────────────────────────┐    │
+ *   │  │  React App (TypeScript)                                     │    │
+ *   │  │  - Served on http://localhost:3000                          │    │
+ *   │  │  - Hot Module Replacement (HMR) for development             │    │
+ *   │  │  - Uses api.ts to make HTTP calls to backend                │    │
+ *   │  └─────────────────────────────────────────────────────────────┘    │
+ *   │                              │                                      │
+ *   │                              │ HTTP Requests (JSON)                 │
+ *   │                              │ POST /api/auth/login                 │
+ *   │                              │ POST /api/auth/register              │
+ *   │                              │ GET  /api/health                     │
+ *   │                              ▼                                      │
+ *   │  ┌─────────────────────────────────────────────────────────────┐    │
+ *   │  │  BACKEND: Spring Boot (http://localhost:8080)               │    │
+ *   │  │  - TempCorsConfig.java allows requests from port 3000       │    │
+ *   │  │  - TempAuthController.java handles authentication           │    │
+ *   │  └─────────────────────────────────────────────────────────────┘    │
+ *   └─────────────────────────────────────────────────────────────────────┘
+ * 
+ * WHY PORT 3000?
+ * ==============
+ * - Vite dev server runs on port 3000 (configured below in server.port)
+ * - Backend runs on port 8080 (configured in application.properties)
+ * - CORS is configured in TempCorsConfig.java to allow cross-origin requests
+ *   from http://localhost:3000 to http://localhost:8080
+ * 
+ * ============================================================================
+ */
 
   import { defineConfig } from 'vite';
   import react from '@vitejs/plugin-react-swc';
@@ -53,8 +91,17 @@
       target: 'esnext',
       outDir: 'build',
     },
+    /**
+     * DEV SERVER CONFIGURATION
+     * ========================
+     * port: 3000 - The frontend runs here
+     * open: true - Automatically opens browser when dev server starts
+     * 
+     * IMPORTANT: The backend (Spring Boot) must be running on port 8080
+     * for API calls to work. See api.ts for the API client configuration.
+     */
     server: {
-      port: 3000,
+      port: 3000,  // Frontend port - must match CORS config in TempCorsConfig.java
       open: true,
     },
   });
