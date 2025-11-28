@@ -203,7 +203,7 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
 
           {/* Messages Tab */}
           <TabsContent value="messages">
-            <MessagingCenter userId={user.id} userRole="landlord" />
+            <MessagingCenter userEmail={user.email} userRole="landlord" />
           </TabsContent>
 
           {/* Documents Tab */}

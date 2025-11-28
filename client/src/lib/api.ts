@@ -97,6 +97,21 @@ export const ENDPOINTS = {
   propertyManager: {
     dashboard: '/api/property-manager/dashboard',
   },
+  // Message endpoints
+  messages: {
+    send: '/api/messages',
+    inbox: '/api/messages/inbox',
+    sent: '/api/messages/sent',
+    conversations: '/api/messages/conversations',
+    conversation: '/api/messages/conversation',
+    all: '/api/messages/all',
+    unread: '/api/messages/unread',
+    unreadCount: '/api/messages/unread/count',
+    markAsRead: (messageId: number) => `/api/messages/${messageId}/read`,
+    markConversationAsRead: '/api/messages/conversation/read',
+    single: (messageId: number) => `/api/messages/${messageId}`,
+    delete: (messageId: number) => `/api/messages/${messageId}`,
+  },
 } as const;
 
 // =============================================================================
@@ -145,6 +160,53 @@ export interface RegisterRequest {
   lastName: string;
   phoneNumber?: string;
   role: string;
+}
+
+/**
+ * Message DTO from backend.
+ */
+export interface MessageDTO {
+  messageId: number;
+  senderId: number;
+  senderName: string;
+  senderEmail: string;
+  senderType: string;
+  receiverId: number;
+  receiverName: string;
+  receiverEmail: string;
+  receiverType: string;
+  propertyId?: number;
+  propertyAddress?: string;
+  subject: string;
+  messageBody: string;
+  isRead: boolean;
+  readAt?: string;
+  sentAt: string;
+}
+
+/**
+ * Conversation DTO for inbox view.
+ */
+export interface ConversationDTO {
+  partnerId: number;
+  partnerName: string;
+  partnerEmail: string;
+  partnerType: string;
+  lastMessageSubject: string;
+  lastMessagePreview: string;
+  lastMessageAt: string;
+  unreadCount: number;
+  hasUnread: boolean;
+}
+
+/**
+ * Send message request payload.
+ */
+export interface SendMessageRequest {
+  receiverEmail: string;
+  propertyId?: number;
+  subject: string;
+  messageBody: string;
 }
 
 /**
@@ -325,6 +387,121 @@ export const api = {
      */
     getProfile: async (): Promise<ApiResponse<ApiUser>> => {
       return fetchApi<ApiResponse<ApiUser>>(ENDPOINTS.users.profile);
+    },
+  },
+
+  /**
+   * Messaging methods - send and receive messages between users.
+   */
+  messages: {
+    /**
+     * Send a new message.
+     * @param senderEmail - Email of the user sending the message
+     * @param data - Message data
+     */
+    send: async (senderEmail: string, data: SendMessageRequest): Promise<MessageDTO> => {
+      return fetchApi<MessageDTO>(`${ENDPOINTS.messages.send}?senderEmail=${encodeURIComponent(senderEmail)}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+
+    /**
+     * Get inbox messages (received).
+     * @param email - User email
+     */
+    getInbox: async (email: string): Promise<MessageDTO[]> => {
+      return fetchApi<MessageDTO[]>(`${ENDPOINTS.messages.inbox}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get sent messages.
+     * @param email - User email
+     */
+    getSent: async (email: string): Promise<MessageDTO[]> => {
+      return fetchApi<MessageDTO[]>(`${ENDPOINTS.messages.sent}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get all conversations for inbox view.
+     * @param email - User email
+     */
+    getConversations: async (email: string): Promise<ConversationDTO[]> => {
+      return fetchApi<ConversationDTO[]>(`${ENDPOINTS.messages.conversations}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get conversation thread between two users.
+     * @param email - Current user email
+     * @param partnerEmail - Partner user email
+     */
+    getConversation: async (email: string, partnerEmail: string): Promise<MessageDTO[]> => {
+      return fetchApi<MessageDTO[]>(`${ENDPOINTS.messages.conversation}?email=${encodeURIComponent(email)}&partnerEmail=${encodeURIComponent(partnerEmail)}`);
+    },
+
+    /**
+     * Get all messages for a user (inbox + sent).
+     * @param email - User email
+     */
+    getAll: async (email: string): Promise<MessageDTO[]> => {
+      return fetchApi<MessageDTO[]>(`${ENDPOINTS.messages.all}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get unread messages.
+     * @param email - User email
+     */
+    getUnread: async (email: string): Promise<MessageDTO[]> => {
+      return fetchApi<MessageDTO[]>(`${ENDPOINTS.messages.unread}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get count of unread messages.
+     * @param email - User email
+     */
+    getUnreadCount: async (email: string): Promise<{ unreadCount: number }> => {
+      return fetchApi<{ unreadCount: number }>(`${ENDPOINTS.messages.unreadCount}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Mark a message as read.
+     * @param messageId - Message ID
+     * @param email - User email (receiver)
+     */
+    markAsRead: async (messageId: number, email: string): Promise<MessageDTO> => {
+      return fetchApi<MessageDTO>(`${ENDPOINTS.messages.markAsRead(messageId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+      });
+    },
+
+    /**
+     * Mark all messages in a conversation as read.
+     * @param email - Current user email
+     * @param partnerEmail - Partner user email
+     */
+    markConversationAsRead: async (email: string, partnerEmail: string): Promise<{ markedAsRead: number; message: string }> => {
+      return fetchApi<{ markedAsRead: number; message: string }>(`${ENDPOINTS.messages.markConversationAsRead}?email=${encodeURIComponent(email)}&partnerEmail=${encodeURIComponent(partnerEmail)}`, {
+        method: 'PUT',
+      });
+    },
+
+    /**
+     * Get a single message by ID.
+     * @param messageId - Message ID
+     */
+    getById: async (messageId: number): Promise<MessageDTO> => {
+      return fetchApi<MessageDTO>(ENDPOINTS.messages.single(messageId));
+    },
+
+    /**
+     * Delete a message.
+     * @param messageId - Message ID
+     * @param email - User email (for authorization)
+     */
+    delete: async (messageId: number, email: string): Promise<{ message: string }> => {
+      return fetchApi<{ message: string }>(`${ENDPOINTS.messages.delete(messageId)}?email=${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+      });
     },
   },
 };

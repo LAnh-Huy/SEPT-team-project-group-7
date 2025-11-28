@@ -230,7 +230,7 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
 
           {/* Messages Tab */}
           <TabsContent value="messages">
-            <MessagingCenter userId={user.id} userRole="property-manager" />
+            <MessagingCenter userEmail={user.email} userRole="property-manager" />
           </TabsContent>
 
           {/* Documents Tab */}
