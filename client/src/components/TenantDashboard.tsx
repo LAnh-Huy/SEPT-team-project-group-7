@@ -218,7 +218,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
             <MaintenanceRequestForm requests={tenantRequests} userRole="tenant" />
           </TabsContent>
           <TabsContent value="messages">
-            <MessagingCenter userId={user.id} userRole="tenant" />
+            <MessagingCenter userEmail={user.email} userRole="tenant" />
           </TabsContent>
           <TabsContent value="documents">
             <DocumentViewer userRole="tenant" />
