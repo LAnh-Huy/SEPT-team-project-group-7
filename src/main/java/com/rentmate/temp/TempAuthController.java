@@ -25,39 +25,39 @@ import com.rentmate.user.UserRepository;
  * This controller handles authentication requests from the React frontend.
  * It is the BACKEND endpoint that the frontend's api.ts calls.
  * 
- * ┌─────────────────────────────────────────────────────────────────────────┐
- * │                      LOGIN FLOW DIAGRAM                                 │
- * ├─────────────────────────────────────────────────────────────────────────┤
- * │                                                                         │
- * │   FRONTEND                    BACKEND                     DATABASE      │
- * │   ─────────                   ───────                     ────────      │
- * │                                                                         │
- * │   LoginPage.tsx               TempAuthController          MySQL         │
- * │       │                            │                         │          │
+ * ┌────────────────────────────────────────────────────────────────────────┐
+ * │                      LOGIN FLOW DIAGRAM                                │
+ * ├────────────────────────────────────────────────────────────────────────┤
+ * │                                                                        │
+ * │   FRONTEND                    BACKEND                     DATABASE     │
+ * │   ─────────                   ───────                     ────────     │
+ * │                                                                        │
+ * │   LoginPage.tsx              TempAuthController           MySQL        │
+ * │       │                           │                         │          │
  * │       │  1. User clicks           │                         │          │
  * │       │     "Sign In"             │                         │          │
- * │       ▼                            │                         │          │
+ * │       ▼                           │                         │          │
  * │   api.auth.login()                │                         │          │
- * │       │                            │                         │          │
+ * │       │                           │                         │          │
  * │       │  2. POST /api/auth/login  │                         │          │
  * │       │     {email, password}     │                         │          │
  * │       └───────────────────────────►                         │          │
- * │                                    │                         │          │
- * │                              3. login() method               │          │
- * │                                    │                         │          │
- * │                                    │  4. SELECT * FROM users │          │
- * │                                    │     WHERE email = ?     │          │
- * │                                    └─────────────────────────►          │
- * │                                    ◄─────────────────────────┘          │
- * │                                    │  5. User data returned  │          │
- * │                              6. Verify password              │          │
- * │                              7. Build response               │          │
+ * │                                   │                         │          │
+ * │                             3. login() method               │          │
+ * │                                   │                         │          │
+ * │                                   │  4. SELECT * FROM users │          │
+ * │                                   │     WHERE email = ?     │          │
+ * │                                   └─────────────────────────►          │
+ * │                                   ◄─────────────────────────┘          │
+ * │                                   │  5. User data returned  │          │
+ * │                             6. Verify password              │          │
+ * │                             7. Build response               │          │
  * │       ◄───────────────────────────┘                         │          │
  * │       │  8. {success: true, user: {...}}                    │          │
- * │       ▼                                                      │          │
- * │   Show Dashboard                                             │          │
- * │                                                                         │
- * └─────────────────────────────────────────────────────────────────────────┘
+ * │       ▼                                                     │          │
+ * │   Show Dashboard                                            │          │
+ * │                                                                        │
+ * └────────────────────────────────────────────────────────────────────────┘
  * 
  * ENDPOINTS:
  * - POST /api/auth/login    - Called by: api.auth.login() in api.ts

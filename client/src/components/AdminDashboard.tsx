@@ -1,12 +1,27 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User } from '../constants/user';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Home, Users, Building2, FileText, BarChart3, LogOut, TrendingUp } from 'lucide-react';
+import { Home, Users, Building2, FileText, BarChart3, LogOut, TrendingUp, Edit, Trash2, Save, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { PropertyListings } from './PropertyListings';
 import { DocumentViewer } from './DocumentViewer';
 import { mockProperties, mockPayments, mockMaintenanceRequests } from '../lib/mockData';
+import { Input } from './ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
+import { ENDPOINTS } from '../lib/api';
+
+interface AdminUser {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  isActive: boolean;
+  phoneNumber: string;
+  profileImageUrl: string;
+}
 
 interface AdminDashboardProps {
   user: User;
@@ -16,8 +31,16 @@ interface AdminDashboardProps {
 export function AdminDashboard({ user, onLogout }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
   
+  // User management state
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
+  const [editForm, setEditForm] = useState<Partial<AdminUser>>({});
+  const [deleteConfirm, setDeleteConfirm] = useState<AdminUser | null>(null);
+  const [usersPerPage] = useState(10);
+  const [visibleUsersCount, setVisibleUsersCount] = useState(10);
+  
   // System-wide statistics
-  const totalUsers = 156;
   const totalProperties = mockProperties.length;
   const totalRevenue = mockPayments.reduce((sum, p) => sum + p.amount, 0);
   const activeRequests = mockMaintenanceRequests.filter(r => r.status !== 'completed').length;
@@ -25,6 +48,106 @@ export function AdminDashboard({ user, onLogout }: AdminDashboardProps) {
   const systemHealth = 98.5;
   const userGrowth = 12.5;
   const revenueGrowth = 8.3;
+
+  // Fetch users from API
+  const fetchUsers = async () => {
+    setLoadingUsers(true);
+    try {
+      const response = await fetch(ENDPOINTS.admin.users.list, {
+        credentials: 'include',
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setUsers(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'users') {
+      fetchUsers();
+    }
+  }, [activeTab]);
+
+  // Handle edit user
+  const handleEditUser = (userToEdit: AdminUser) => {
+    setEditingUser(userToEdit);
+    setEditForm({
+      firstName: userToEdit.firstName,
+      lastName: userToEdit.lastName,
+      phoneNumber: userToEdit.phoneNumber,
+      role: userToEdit.role,
+      isActive: userToEdit.isActive,
+    });
+  };
+
+  const handleSaveUser = async () => {
+    if (!editingUser) return;
+    try {
+      const response = await fetch(ENDPOINTS.admin.users.update(editingUser.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(editForm),
+      });
+      if (response.ok) {
+        await fetchUsers();
+        setEditingUser(null);
+      }
+    } catch (error) {
+      console.error('Failed to update user:', error);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteConfirm) return;
+    try {
+      const response = await fetch(ENDPOINTS.admin.users.delete(deleteConfirm.id), {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      if (response.ok) {
+        await fetchUsers();
+        setDeleteConfirm(null);
+      }
+    } catch (error) {
+      console.error('Failed to delete user:', error);
+    }
+  };
+
+  // Lazy loading for users
+  const displayedUsers = users.slice(0, visibleUsersCount);
+  const hasMoreUsers = visibleUsersCount < users.length;
+
+  const handleViewMoreUsers = () => {
+    setVisibleUsersCount(prev => prev + usersPerPage);
+  };
+
+  const handleViewLessUsers = () => {
+    setVisibleUsersCount(usersPerPage);
+  };
+
+  // User distribution from actual data
+  const userDistribution = {
+    tenants: users.filter(u => u.role === 'TENANT').length,
+    landlords: users.filter(u => u.role === 'LANDLORD').length,
+    propertyManagers: users.filter(u => u.role === 'PROPERTY_MANAGER').length,
+    admins: users.filter(u => u.role === 'ADMIN').length,
+  };
+
+  const getRoleBadgeColor = (role: string) => {
+    switch (role) {
+      case 'TENANT': return 'bg-blue-100 text-blue-700';
+      case 'LANDLORD': return 'bg-indigo-100 text-indigo-700';
+      case 'PROPERTY_MANAGER': return 'bg-purple-100 text-purple-700';
+      case 'ADMIN': return 'bg-emerald-100 text-emerald-700';
+      default: return 'bg-gray-100 text-gray-700';
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -87,7 +210,7 @@ export function AdminDashboard({ user, onLogout }: AdminDashboardProps) {
                   <CardDescription>Platform members</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-3xl">{totalUsers}</p>
+                  <p className="text-3xl">{users.length > 0 ? users.length : '—'}</p>
                   <p className="text-xs text-green-600 mt-2 flex items-center">
                     <TrendingUp className="w-3 h-3 mr-1" />
                     +{userGrowth}% this month
@@ -142,23 +265,23 @@ export function AdminDashboard({ user, onLogout }: AdminDashboardProps) {
                 <div className="grid grid-cols-4 gap-4">
                   <div className="p-4 bg-blue-50 rounded-lg">
                     <p className="text-sm text-gray-600">Tenants</p>
-                    <p className="text-2xl">78</p>
-                    <p className="text-xs text-gray-500 mt-1">50% of users</p>
+                    <p className="text-2xl">{userDistribution.tenants || '—'}</p>
+                    <p className="text-xs text-gray-500 mt-1">{users.length > 0 ? Math.round((userDistribution.tenants / users.length) * 100) : 0}% of users</p>
                   </div>
                   <div className="p-4 bg-indigo-50 rounded-lg">
                     <p className="text-sm text-gray-600">Landlords</p>
-                    <p className="text-2xl">45</p>
-                    <p className="text-xs text-gray-500 mt-1">29% of users</p>
+                    <p className="text-2xl">{userDistribution.landlords || '—'}</p>
+                    <p className="text-xs text-gray-500 mt-1">{users.length > 0 ? Math.round((userDistribution.landlords / users.length) * 100) : 0}% of users</p>
                   </div>
                   <div className="p-4 bg-purple-50 rounded-lg">
                     <p className="text-sm text-gray-600">Property Managers</p>
-                    <p className="text-2xl">28</p>
-                    <p className="text-xs text-gray-500 mt-1">18% of users</p>
+                    <p className="text-2xl">{userDistribution.propertyManagers || '—'}</p>
+                    <p className="text-xs text-gray-500 mt-1">{users.length > 0 ? Math.round((userDistribution.propertyManagers / users.length) * 100) : 0}% of users</p>
                   </div>
                   <div className="p-4 bg-emerald-50 rounded-lg">
                     <p className="text-sm text-gray-600">Admins</p>
-                    <p className="text-2xl">5</p>
-                    <p className="text-xs text-gray-500 mt-1">3% of users</p>
+                    <p className="text-2xl">{userDistribution.admins || '—'}</p>
+                    <p className="text-xs text-gray-500 mt-1">{users.length > 0 ? Math.round((userDistribution.admins / users.length) * 100) : 0}% of users</p>
                   </div>
                 </div>
               </CardContent>
@@ -279,37 +402,158 @@ export function AdminDashboard({ user, onLogout }: AdminDashboardProps) {
             <Card>
               <CardHeader>
                 <CardTitle>User Management</CardTitle>
-                <CardDescription>Manage all platform users</CardDescription>
+                <CardDescription>Manage all platform users ({users.length} total)</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {[
-                    { name: 'John Smith', email: 'john.smith@email.com', role: 'Landlord', status: 'Active', joined: '2025-01-15' },
-                    { name: 'Mike Wilson', email: 'mike.wilson@email.com', role: 'Tenant', status: 'Active', joined: '2025-02-20' },
-                    { name: 'Sarah Johnson', email: 'sarah.j@email.com', role: 'Landlord', status: 'Active', joined: '2025-03-10' },
-                    { name: 'Emma Davis', email: 'emma.d@email.com', role: 'Tenant', status: 'Active', joined: '2025-04-05' },
-                    { name: 'Tom Parker', email: 'tom.p@email.com', role: 'Property Manager', status: 'Active', joined: '2025-05-12' }
-                  ].map((user, i) => (
-                    <div key={i} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
-                      <div className="flex-1">
-                        <p className="text-sm">{user.name}</p>
-                        <p className="text-xs text-gray-600">{user.email}</p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <span className="text-xs px-2 py-1 bg-blue-100 text-blue-700 rounded">
-                          {user.role}
-                        </span>
-                        <span className="text-xs px-2 py-1 bg-green-100 text-green-700 rounded">
-                          {user.status}
-                        </span>
-                        <span className="text-xs text-gray-600">{user.joined}</span>
-                        <Button variant="outline" size="sm">Manage</Button>
-                      </div>
+                {loadingUsers ? (
+                  <div className="text-center py-8 text-gray-500">Loading users...</div>
+                ) : users.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">No users found. Make sure the backend is running.</div>
+                ) : (
+                  <>
+                    <div className="space-y-3">
+                      {displayedUsers.map((u) => (
+                        <div key={u.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-gray-50">
+                          <div className="flex items-center gap-3 flex-1">
+                            {u.profileImageUrl && (
+                              <img 
+                                src={u.profileImageUrl} 
+                                alt={`${u.firstName} ${u.lastName}`}
+                                className="w-10 h-10 rounded-full"
+                              />
+                            )}
+                            <div>
+                              <p className="text-sm font-medium">{u.firstName} {u.lastName}</p>
+                              <p className="text-xs text-gray-600">{u.email}</p>
+                              {u.phoneNumber && <p className="text-xs text-gray-500">{u.phoneNumber}</p>}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className={`text-xs px-2 py-1 rounded ${getRoleBadgeColor(u.role)}`}>
+                              {u.role.replace('_', ' ')}
+                            </span>
+                            <span className={`text-xs px-2 py-1 rounded ${u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                              {u.isActive ? 'Active' : 'Inactive'}
+                            </span>
+                            <Button variant="outline" size="sm" onClick={() => handleEditUser(u)}>
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button variant="outline" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => setDeleteConfirm(u)}>
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
+
+                    {/* View More / View Less Controls */}
+                    <div className="flex justify-center gap-4 mt-6">
+                      {hasMoreUsers && (
+                        <Button variant="outline" onClick={handleViewMoreUsers}>
+                          <ChevronDown className="w-4 h-4 mr-2" />
+                          View More ({users.length - visibleUsersCount} remaining)
+                        </Button>
+                      )}
+                      {visibleUsersCount > usersPerPage && (
+                        <Button variant="outline" onClick={handleViewLessUsers}>
+                          <ChevronUp className="w-4 h-4 mr-2" />
+                          Show Less
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
+
+            {/* Edit User Dialog */}
+            <Dialog open={!!editingUser} onOpenChange={() => setEditingUser(null)}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Edit User</DialogTitle>
+                  <DialogDescription>Update user information</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-sm font-medium">First Name</label>
+                      <Input
+                        value={editForm.firstName || ''}
+                        onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium">Last Name</label>
+                      <Input
+                        value={editForm.lastName || ''}
+                        onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Phone Number</label>
+                    <Input
+                      value={editForm.phoneNumber || ''}
+                      onChange={(e) => setEditForm({ ...editForm, phoneNumber: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Role</label>
+                    <Select 
+                      value={editForm.role || ''} 
+                      onValueChange={(value) => setEditForm({ ...editForm, role: value })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select role" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="TENANT">Tenant</SelectItem>
+                        <SelectItem value="LANDLORD">Landlord</SelectItem>
+                        <SelectItem value="PROPERTY_MANAGER">Property Manager</SelectItem>
+                        <SelectItem value="ADMIN">Admin</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="isActive"
+                      checked={editForm.isActive ?? true}
+                      onChange={(e) => setEditForm({ ...editForm, isActive: e.target.checked })}
+                      className="rounded"
+                    />
+                    <label htmlFor="isActive" className="text-sm font-medium">Active</label>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setEditingUser(null)}>
+                    <X className="w-4 h-4 mr-2" />
+                    Cancel
+                  </Button>
+                  <Button onClick={handleSaveUser}>
+                    <Save className="w-4 h-4 mr-2" />
+                    Save Changes
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Deactivate User</DialogTitle>
+                  <DialogDescription>
+                    Are you sure you want to deactivate {deleteConfirm?.firstName} {deleteConfirm?.lastName}? 
+                    This will prevent them from logging in.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setDeleteConfirm(null)}>Cancel</Button>
+                  <Button variant="destructive" onClick={handleDeleteUser}>Deactivate</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           {/* Properties Tab */}

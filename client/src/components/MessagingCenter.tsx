@@ -6,7 +6,7 @@ import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Badge } from './ui/badge';
-import { Plus, Send, Mail, MailOpen, Loader2, RefreshCw } from 'lucide-react';
+import { Plus, Send, Mail, MailOpen, Loader2, RefreshCw, ChevronDown, ChevronUp } from 'lucide-react';
 import { api, MessageDTO, ConversationDTO, SendMessageRequest } from '../lib/api';
 
 interface MessagingCenterProps {
@@ -15,6 +15,7 @@ interface MessagingCenterProps {
 }
 
 const POLL_INTERVAL = 5000; // 5 seconds
+const MESSAGES_PER_PAGE = 10;
 
 export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
   const [showNewMessage, setShowNewMessage] = useState(false);
@@ -25,6 +26,7 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(MESSAGES_PER_PAGE);
   const [newMessage, setNewMessage] = useState({
     receiverEmail: '',
     subject: '',
@@ -232,60 +234,86 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
               No messages yet. Start a conversation by clicking "New Message".
             </div>
           ) : (
-            <div className="space-y-2">
-              {messages.map((message) => (
-                <div
-                  key={message.messageId}
-                  className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                    selectedMessage === message.messageId ? 'bg-blue-50 border-blue-200' : 'hover:bg-gray-50'
-                  } ${!message.isRead && message.receiverEmail === userEmail ? 'border-l-4 border-l-blue-500' : ''}`}
-                  onClick={() => handleSelectMessage(message.messageId)}
-                >
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex items-center gap-3">
-                      {!message.isRead && message.receiverEmail === userEmail ? (
-                        <Mail className="w-5 h-5 text-blue-600" />
-                      ) : (
-                        <MailOpen className="w-5 h-5 text-gray-400" />
-                      )}
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm">
-                            {message.senderEmail === userEmail ? `To: ${message.receiverName}` : `From: ${message.senderName}`}
-                          </span>
-                          {!message.isRead && message.receiverEmail === userEmail && (
-                            <Badge variant="default" className="text-xs">New</Badge>
-                          )}
+            <>
+              <div className="space-y-2">
+                {messages.slice(0, visibleCount).map((message) => (
+                  <div
+                    key={message.messageId}
+                    className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                      selectedMessage === message.messageId ? 'bg-blue-50 border-blue-200' : 'hover:bg-gray-50'
+                    } ${!message.isRead && message.receiverEmail === userEmail ? 'border-l-4 border-l-blue-500' : ''}`}
+                    onClick={() => handleSelectMessage(message.messageId)}
+                  >
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="flex items-center gap-3">
+                        {!message.isRead && message.receiverEmail === userEmail ? (
+                          <Mail className="w-5 h-5 text-blue-600" />
+                        ) : (
+                          <MailOpen className="w-5 h-5 text-gray-400" />
+                        )}
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm">
+                              {message.senderEmail === userEmail ? `To: ${message.receiverName}` : `From: ${message.senderName}`}
+                            </span>
+                            {!message.isRead && message.receiverEmail === userEmail && (
+                              <Badge variant="default" className="text-xs">New</Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-gray-600">{new Date(message.sentAt).toLocaleString()}</p>
                         </div>
-                        <p className="text-xs text-gray-600">{new Date(message.sentAt).toLocaleString()}</p>
                       </div>
                     </div>
+                    <h3 className="text-sm mb-1">{message.subject}</h3>
+                    {selectedMessage === message.messageId && (
+                      <div className="mt-3 pt-3 border-t">
+                        <p className="text-sm text-gray-700">{message.messageBody}</p>
+                        <div className="flex gap-2 mt-4">
+                          <Button 
+                            size="sm" 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setNewMessage({
+                                receiverEmail: message.senderEmail,
+                                subject: `Re: ${message.subject}`,
+                                content: ''
+                              });
+                              setShowNewMessage(true);
+                            }}
+                          >
+                            Reply
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <h3 className="text-sm mb-1">{message.subject}</h3>
-                  {selectedMessage === message.messageId && (
-                    <div className="mt-3 pt-3 border-t">
-                      <p className="text-sm text-gray-700">{message.messageBody}</p>
-                      <div className="flex gap-2 mt-4">
-                        <Button 
-                          size="sm" 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setNewMessage({
-                              receiverEmail: message.senderEmail,
-                              subject: `Re: ${message.subject}`,
-                              content: ''
-                            });
-                            setShowNewMessage(true);
-                          }}
-                        >
-                          Reply
-                        </Button>
-                      </div>
-                    </div>
+                ))}
+              </div>
+
+              {/* Lazy Loading Controls */}
+              {messages.length > MESSAGES_PER_PAGE && (
+                <div className="flex justify-center gap-4 mt-6">
+                  {visibleCount < messages.length && (
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setVisibleCount(prev => Math.min(prev + MESSAGES_PER_PAGE, messages.length))}
+                    >
+                      <ChevronDown className="w-4 h-4 mr-2" />
+                      View More ({messages.length - visibleCount} remaining)
+                    </Button>
+                  )}
+                  {visibleCount > MESSAGES_PER_PAGE && (
+                    <Button 
+                      variant="outline" 
+                      onClick={() => setVisibleCount(MESSAGES_PER_PAGE)}
+                    >
+                      <ChevronUp className="w-4 h-4 mr-2" />
+                      Show Less
+                    </Button>
                   )}
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           )}
         </CardContent>
       </Card>

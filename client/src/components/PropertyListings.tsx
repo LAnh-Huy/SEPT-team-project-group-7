@@ -7,7 +7,7 @@ import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Plus, MapPin, Bed, Bath, Square, Edit, Trash2 } from 'lucide-react';
+import { Plus, MapPin, Bed, Bath, Square, Edit, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Property } from '../lib/mockData';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 
@@ -16,8 +16,11 @@ interface PropertyListingsProps {
   userRole: 'landlord' | 'property-manager' | 'admin';
 }
 
+const PROPERTIES_PER_PAGE = 10;
+
 export function PropertyListings({ properties, userRole }: PropertyListingsProps) {
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PROPERTIES_PER_PAGE);
   const [newProperty, setNewProperty] = useState({
     title: '',
     address: '',
@@ -178,7 +181,7 @@ export function PropertyListings({ properties, userRole }: PropertyListingsProps
         </CardHeader>
         <CardContent>
           <div className="grid gap-6 md:grid-cols-2">
-            {properties.map((property) => (
+            {properties.slice(0, visibleCount).map((property) => (
               <Card key={property.id} className="overflow-hidden">
                 <div className="aspect-video relative">
                   <ImageWithFallback
@@ -232,6 +235,30 @@ export function PropertyListings({ properties, userRole }: PropertyListingsProps
               </Card>
             ))}
           </div>
+
+          {/* Lazy Loading Controls */}
+          {properties.length > PROPERTIES_PER_PAGE && (
+            <div className="flex justify-center gap-4 mt-8">
+              {visibleCount < properties.length && (
+                <Button 
+                  variant="outline" 
+                  onClick={() => setVisibleCount(prev => Math.min(prev + PROPERTIES_PER_PAGE, properties.length))}
+                >
+                  <ChevronDown className="w-4 h-4 mr-2" />
+                  View More ({properties.length - visibleCount} remaining)
+                </Button>
+              )}
+              {visibleCount > PROPERTIES_PER_PAGE && (
+                <Button 
+                  variant="outline" 
+                  onClick={() => setVisibleCount(PROPERTIES_PER_PAGE)}
+                >
+                  <ChevronUp className="w-4 h-4 mr-2" />
+                  Show Less
+                </Button>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

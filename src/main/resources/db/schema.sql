@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     phone_number VARCHAR(20),
-    user_type ENUM('LANDLORD', 'TENANT', 'PROPERTY_MANAGER') NOT NULL,
+    user_type ENUM('LANDLORD', 'TENANT', 'PROPERTY_MANAGER', 'ADMIN') NOT NULL,
     profile_image_url VARCHAR(500),
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

@@ -200,6 +200,12 @@ public class MockDataController {
                 "manager@test.com", passwordHash, "Lisa", "Anderson", "+1-555-0301", "PROPERTY_MANAGER", "https://ui-avatars.com/api/?name=Lisa+Anderson", true);
             Long managerId = jdbcTemplate.queryForObject("SELECT user_id FROM users WHERE email = 'manager@test.com'", Long.class);
             
+            // Insert Admin User
+            jdbcTemplate.update(
+                "INSERT INTO users (email, password_hash, first_name, last_name, phone_number, user_type, profile_image_url, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "admin@test.com", passwordHash, "Admin", "User", "+1-555-0401", "ADMIN", "https://ui-avatars.com/api/?name=Admin+User", true);
+            Long adminId = jdbcTemplate.queryForObject("SELECT user_id FROM users WHERE email = 'admin@test.com'", Long.class);
+            
             // Insert Properties using actual landlord IDs
             jdbcTemplate.update(
                 "INSERT INTO properties (landlord_id, property_name, property_type, address_line1, city, state_province, postal_code, country, description, number_of_bedrooms, number_of_bathrooms, square_footage, monthly_rent, security_deposit, availability_status, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -229,7 +235,7 @@ public class MockDataController {
             
             jdbcTemplate.update(
                 "INSERT INTO payments (lease_id, tenant_id, landlord_id, payment_amount, payment_date, payment_due_date, payment_method, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                lease1Id, tenant1Id, landlord1Id, 1800.00, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 1), "PENDING", "PENDING");
+                lease1Id, tenant1Id, landlord1Id, 1800.00, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 1), "BANK_TRANSFER", "PENDING");
             
             // Insert Maintenance Requests using actual IDs
             jdbcTemplate.update(
@@ -257,7 +263,7 @@ public class MockDataController {
             
             result.put("status", "success");
             result.put("message", "Mock data inserted successfully");
-            result.put("mockUsers", new String[]{"landlord@test.com", "landlord2@test.com", "tenant@test.com", "tenant2@test.com", "tenant3@test.com", "manager@test.com"});
+            result.put("mockUsers", new String[]{"landlord@test.com", "landlord2@test.com", "tenant@test.com", "tenant2@test.com", "tenant3@test.com", "manager@test.com", "admin@test.com"});
             result.put("password", "password123");
             
         } catch (Exception e) {

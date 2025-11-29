@@ -78,6 +78,15 @@ export const ENDPOINTS = {
     profile: '/api/users/profile',
     update: '/api/users/update',
   },
+  // Admin endpoints
+  admin: {
+    users: {
+      list: '/api/user/admin/all',
+      get: (userId: number) => `/api/user/admin/${userId}`,
+      update: (userId: number) => `/api/user/admin/${userId}`,
+      delete: (userId: number) => `/api/user/admin/${userId}`,
+    },
+  },
   // Property endpoints (for future use)
   properties: {
     list: '/api/properties',

@@ -3,6 +3,9 @@ package com.rentmate.user;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -30,6 +33,117 @@ public class UserController {
     @GetMapping
     public List<User> getAllUsers() {
         return userService.getAllUsers();
+    }
+
+    // Admin: Get all users with simplified response
+    @GetMapping("/admin/all")
+    public ResponseEntity<List<Map<String, Object>>> getAllUsersForAdmin() {
+        try {
+            List<User> users = userService.getAllUsers();
+            List<Map<String, Object>> userList = users.stream()
+                .map(user -> Map.<String, Object>of(
+                    "id", user.getUserId(),
+                    "email", user.getEmail(),
+                    "firstName", user.getFirstName() != null ? user.getFirstName() : "",
+                    "lastName", user.getLastName() != null ? user.getLastName() : "",
+                    "role", user.getUserType().toString(),
+                    "isActive", Boolean.TRUE.equals(user.getIsActive()),
+                    "phoneNumber", user.getPhoneNumber() != null ? user.getPhoneNumber() : "",
+                    "profileImageUrl", user.getProfileImageUrl() != null ? user.getProfileImageUrl() : ""
+                ))
+                .collect(Collectors.toList());
+            return ResponseEntity.ok(userList);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    // Admin: Get user by ID
+    @GetMapping("/admin/{userId}")
+    public ResponseEntity<Map<String, Object>> getUserById(@PathVariable Long userId) {
+        try {
+            Optional<User> userOpt = userService.findById(userId);
+            if (userOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            User user = userOpt.get();
+            Map<String, Object> userData = Map.of(
+                "id", user.getUserId(),
+                "email", user.getEmail(),
+                "firstName", user.getFirstName() != null ? user.getFirstName() : "",
+                "lastName", user.getLastName() != null ? user.getLastName() : "",
+                "role", user.getUserType().toString(),
+                "isActive", Boolean.TRUE.equals(user.getIsActive()),
+                "phoneNumber", user.getPhoneNumber() != null ? user.getPhoneNumber() : "",
+                "profileImageUrl", user.getProfileImageUrl() != null ? user.getProfileImageUrl() : ""
+            );
+            return ResponseEntity.ok(userData);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    // Admin: Update user
+    @PutMapping("/admin/{userId}")
+    public ResponseEntity<Map<String, Object>> updateUser(
+            @PathVariable Long userId,
+            @RequestBody Map<String, Object> updates) {
+        try {
+            Optional<User> userOpt = userService.findById(userId);
+            if (userOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            User user = userOpt.get();
+            
+            if (updates.containsKey("firstName")) {
+                user.setFirstName((String) updates.get("firstName"));
+            }
+            if (updates.containsKey("lastName")) {
+                user.setLastName((String) updates.get("lastName"));
+            }
+            if (updates.containsKey("phoneNumber")) {
+                user.setPhoneNumber((String) updates.get("phoneNumber"));
+            }
+            if (updates.containsKey("isActive")) {
+                user.setIsActive((Boolean) updates.get("isActive"));
+            }
+            if (updates.containsKey("role")) {
+                String roleStr = (String) updates.get("role");
+                user.setUserType(User.UserType.valueOf(roleStr.toUpperCase()));
+            }
+            
+            User savedUser = userService.save(user);
+            Map<String, Object> userData = Map.of(
+                "id", savedUser.getUserId(),
+                "email", savedUser.getEmail(),
+                "firstName", savedUser.getFirstName() != null ? savedUser.getFirstName() : "",
+                "lastName", savedUser.getLastName() != null ? savedUser.getLastName() : "",
+                "role", savedUser.getUserType().toString(),
+                "isActive", Boolean.TRUE.equals(savedUser.getIsActive()),
+                "phoneNumber", savedUser.getPhoneNumber() != null ? savedUser.getPhoneNumber() : "",
+                "profileImageUrl", savedUser.getProfileImageUrl() != null ? savedUser.getProfileImageUrl() : ""
+            );
+            return ResponseEntity.ok(userData);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    // Admin: Delete (deactivate) user
+    @DeleteMapping("/admin/{userId}")
+    public ResponseEntity<Map<String, String>> deleteUser(@PathVariable Long userId) {
+        try {
+            Optional<User> userOpt = userService.findById(userId);
+            if (userOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            User user = userOpt.get();
+            user.setIsActive(false);
+            userService.save(user);
+            return ResponseEntity.ok(Map.of("message", "User deactivated successfully"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @GetMapping("/profile")

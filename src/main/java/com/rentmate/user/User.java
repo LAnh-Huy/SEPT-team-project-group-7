@@ -214,7 +214,7 @@ public class User implements UserDetails{
     }
 
     public enum UserType {
-        LANDLORD, TENANT, PROPERTY_MANAGER
+        LANDLORD, TENANT, PROPERTY_MANAGER, ADMIN
     }
 
     @Override
