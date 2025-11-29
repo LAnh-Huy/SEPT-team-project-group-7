@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { USER_ROLES, User } from './constants/user';
 
 import { LoginPage } from './components/LoginPage';
@@ -7,7 +8,11 @@ import { LandlordDashboard } from './components/LandlordDashboard';
 import { PropertyManagerDashboard } from './components/PropertyManagerDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { FloatingChatbox } from './components/FloatingChatbox';
+import { PropertyDetailPage } from './components/tenant/PropertyDetailPage';
 import { saveSession, loadSession, clearSession } from './lib/session';
+
+// Re-export User type for other components
+export type { User } from './constants/user';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -41,12 +46,10 @@ export default function App() {
     );
   }
 
-  if (!currentUser) {
-    return <LoginPage onLogin={handleLogin} />;
-  }
-
-  // Render dashboard with floating chatbox
+  // Render dashboard based on user role
   const renderDashboard = () => {
+    if (!currentUser) return <Navigate to="/login" replace />;
+    
     switch (currentUser.role) {
       case USER_ROLES.TENANT:
         return <TenantDashboard user={currentUser} onLogout={handleLogout} />;
@@ -57,15 +60,26 @@ export default function App() {
       case USER_ROLES.ADMIN:
         return <AdminDashboard user={currentUser} onLogout={handleLogout} />;
       default:
-        return <LoginPage onLogin={handleLogin} />;
+        return <Navigate to="/login" replace />;
     }
   };
 
   return (
-    <div className="relative min-h-screen">
-      {renderDashboard()}
-      {/* Floating chatbox appears on all pages when logged in */}
-      <FloatingChatbox userEmail={currentUser.email} userName={currentUser.name} />
-    </div>
+    <BrowserRouter>
+      <div className="relative min-h-screen">
+        <Routes>
+          <Route path="/login" element={
+            currentUser ? <Navigate to="/" replace /> : <LoginPage onLogin={handleLogin} />
+          } />
+          <Route path="/property/:propertyId" element={
+            currentUser ? <PropertyDetailPage /> : <Navigate to="/login" replace />
+          } />
+          <Route path="/" element={renderDashboard()} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        {/* Floating chatbox appears on all pages when logged in */}
+        {currentUser && <FloatingChatbox userEmail={currentUser.email} userName={currentUser.name} />}
+      </div>
+    </BrowserRouter>
   );
 }

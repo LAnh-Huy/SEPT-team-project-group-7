@@ -231,6 +231,77 @@ export interface HealthResponse {
   };
 }
 
+/**
+ * Property DTO from backend.
+ */
+export interface PropertyDTO {
+  propertyId: number;
+  landlordId: number;
+  landlordName?: string;
+  landlordEmail?: string;
+  propertyName: string;
+  propertyType: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  stateProvince: string;
+  postalCode: string;
+  country: string;
+  fullAddress: string;
+  latitude?: number;
+  longitude?: number;
+  description?: string;
+  numberOfBedrooms: number;
+  numberOfBathrooms: number;
+  squareFootage?: number;
+  monthlyRent: number;
+  securityDeposit?: number;
+  availabilityStatus: string;
+  availableFrom?: string;
+  isActive: boolean;
+  primaryImageUrl?: string;
+  images: PropertyImageDTO[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Property Image DTO from backend.
+ */
+export interface PropertyImageDTO {
+  imageId: number;
+  propertyId: number;
+  imageUrl: string;
+  imageDescription?: string;
+  displayOrder: number;
+  isPrimary: boolean;
+  uploadedAt: string;
+}
+
+/**
+ * Create property request payload.
+ */
+export interface CreatePropertyRequest {
+  propertyName: string;
+  propertyType: string;
+  addressLine1: string;
+  addressLine2?: string;
+  city: string;
+  stateProvince: string;
+  postalCode: string;
+  country?: string;
+  latitude?: number;
+  longitude?: number;
+  description?: string;
+  numberOfBedrooms: number;
+  numberOfBathrooms: number;
+  squareFootage?: number;
+  monthlyRent: number;
+  securityDeposit?: number;
+  availableFrom?: string;
+  primaryImageUrl?: string;
+}
+
 // =============================================================================
 // HTTP CLIENT
 // =============================================================================
@@ -501,6 +572,200 @@ export const api = {
     delete: async (messageId: number, email: string): Promise<{ message: string }> => {
       return fetchApi<{ message: string }>(`${ENDPOINTS.messages.delete(messageId)}?email=${encodeURIComponent(email)}`, {
         method: 'DELETE',
+      });
+    },
+  },
+
+  /**
+   * Property methods - CRUD operations for properties.
+   */
+  properties: {
+    /**
+     * Get all available properties (for tenants to browse).
+     */
+    getAvailable: async (): Promise<PropertyDTO[]> => {
+      return fetchApi<PropertyDTO[]>('/api/properties/available');
+    },
+
+    /**
+     * Get all properties.
+     */
+    getAll: async (): Promise<PropertyDTO[]> => {
+      return fetchApi<PropertyDTO[]>('/api/properties/all');
+    },
+
+    /**
+     * Get a property by ID.
+     * @param id - Property ID
+     */
+    getById: async (id: number): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${id}`);
+    },
+
+    /**
+     * Get properties by landlord ID.
+     * @param landlordId - Landlord user ID
+     */
+    getByLandlordId: async (landlordId: number): Promise<PropertyDTO[]> => {
+      return fetchApi<PropertyDTO[]>(`/api/properties/landlord/${landlordId}`);
+    },
+
+    /**
+     * Get current user's properties (landlord).
+     * @param email - Landlord email
+     */
+    getMyProperties: async (email: string): Promise<PropertyDTO[]> => {
+      return fetchApi<PropertyDTO[]>('/api/properties/my-properties', {
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Create a new property.
+     * @param email - Landlord email
+     * @param data - Property data
+     */
+    create: async (email: string, data: CreatePropertyRequest): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>('/api/properties', {
+        method: 'POST',
+        headers: { 'X-User-Email': email },
+        body: JSON.stringify(data),
+      });
+    },
+
+    /**
+     * Update a property.
+     * @param id - Property ID
+     * @param email - Landlord email
+     * @param data - Updated property data
+     */
+    update: async (id: number, email: string, data: CreatePropertyRequest): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${id}`, {
+        method: 'PUT',
+        headers: { 'X-User-Email': email },
+        body: JSON.stringify(data),
+      });
+    },
+
+    /**
+     * Delete a property (soft delete).
+     * @param id - Property ID
+     * @param email - Landlord email
+     */
+    delete: async (id: number, email: string): Promise<{ message: string; propertyId: string }> => {
+      return fetchApi<{ message: string; propertyId: string }>(`/api/properties/${id}`, {
+        method: 'DELETE',
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Update property status.
+     * @param id - Property ID
+     * @param status - New status
+     */
+    updateStatus: async (id: number, status: string): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+    },
+
+    /**
+     * Update property active status.
+     * @param id - Property ID
+     * @param email - User email for authorization
+     * @param isActive - New active status
+     */
+    updateActiveStatus: async (id: number, email: string, isActive: boolean): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${id}/active`, {
+        method: 'PATCH',
+        headers: { 'X-User-Email': email },
+        body: JSON.stringify({ isActive }),
+      });
+    },
+
+    /**
+     * Search properties with filters.
+     * @param filters - Search filters
+     */
+    search: async (filters: {
+      city?: string;
+      propertyType?: string;
+      minBedrooms?: number;
+      maxBedrooms?: number;
+    }): Promise<PropertyDTO[]> => {
+      const params = new URLSearchParams();
+      if (filters.city) params.append('city', filters.city);
+      if (filters.propertyType) params.append('propertyType', filters.propertyType);
+      if (filters.minBedrooms) params.append('minBedrooms', filters.minBedrooms.toString());
+      if (filters.maxBedrooms) params.append('maxBedrooms', filters.maxBedrooms.toString());
+      return fetchApi<PropertyDTO[]>(`/api/properties/search?${params.toString()}`);
+    },
+
+    /**
+     * Upload images for a property.
+     * @param propertyId - Property ID
+     * @param email - User email
+     * @param images - Array of image files
+     * @param primaryIndex - Index of the primary image (default 0)
+     */
+    uploadImages: async (
+      propertyId: number, 
+      email: string, 
+      images: File[], 
+      primaryIndex: number = 0
+    ): Promise<{ message: string; images: PropertyImageDTO[] }> => {
+      const formData = new FormData();
+      images.forEach(image => formData.append('images', image));
+      formData.append('primaryIndex', primaryIndex.toString());
+
+      const response = await fetch(`${API_BASE_URL}/api/properties/${propertyId}/images`, {
+        method: 'POST',
+        headers: { 'X-User-Email': email },
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to upload images');
+      }
+
+      return response.json();
+    },
+
+    /**
+     * Get images for a property.
+     * @param propertyId - Property ID
+     */
+    getImages: async (propertyId: number): Promise<PropertyImageDTO[]> => {
+      return fetchApi<PropertyImageDTO[]>(`/api/properties/${propertyId}/images`);
+    },
+
+    /**
+     * Delete an image from a property.
+     * @param propertyId - Property ID
+     * @param imageId - Image ID
+     * @param email - User email
+     */
+    deleteImage: async (propertyId: number, imageId: number, email: string): Promise<{ message: string }> => {
+      return fetchApi<{ message: string }>(`/api/properties/${propertyId}/images/${imageId}`, {
+        method: 'DELETE',
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Set an image as primary for a property.
+     * @param propertyId - Property ID
+     * @param imageId - Image ID
+     * @param email - User email
+     */
+    setPrimaryImage: async (propertyId: number, imageId: number, email: string): Promise<{ message: string; image: PropertyImageDTO }> => {
+      return fetchApi<{ message: string; image: PropertyImageDTO }>(`/api/properties/${propertyId}/images/${imageId}/primary`, {
+        method: 'POST',
+        headers: { 'X-User-Email': email },
       });
     },
   },

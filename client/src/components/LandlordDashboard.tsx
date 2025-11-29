@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User } from '../App';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus } from 'lucide-react';
-import { PropertyListings } from './PropertyListings';
+import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus, Loader2 } from 'lucide-react';
+import { PropertyManagement } from './landlord/PropertyManagement';
 import { PaymentHistory } from './PaymentHistory';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
-import { mockPayments, mockProperties, mockMaintenanceRequests } from '../lib/mockData';
+import { mockPayments, mockMaintenanceRequests } from '../lib/mockData';
+import { api, PropertyDTO } from '../lib/api';
 
 interface LandlordDashboardProps {
   user: User;
@@ -17,13 +18,37 @@ interface LandlordDashboardProps {
 
 export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
+  const [properties, setProperties] = useState<PropertyDTO[]>([]);
+  const [loading, setLoading] = useState(true);
   
-  // Mock landlord's properties and data
-  const landlordProperties = mockProperties.filter(p => p.landlordId === 'l1');
-  const totalProperties = landlordProperties.length;
-  const availableProperties = landlordProperties.filter(p => p.available).length;
-  const monthlyRevenue = landlordProperties.reduce((sum, p) => sum + p.price, 0);
+  // Fetch landlord's properties from API
+  useEffect(() => {
+    const fetchProperties = async () => {
+      try {
+        setLoading(true);
+        const data = await api.properties.getMyProperties(user.email);
+        setProperties(data);
+      } catch (err) {
+        console.error('Error fetching properties:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProperties();
+  }, [user.email]);
+  
+  // Calculate stats from real data
+  const totalProperties = properties.length;
+  const availableProperties = properties.filter(p => p.availabilityStatus === 'AVAILABLE').length;
+  const monthlyRevenue = properties.reduce((sum, p) => sum + p.monthlyRent, 0);
   const pendingMaintenance = mockMaintenanceRequests.filter(r => r.status !== 'completed').length;
+
+  // Helper to get full image URL - prepends backend URL for relative paths
+  const getImageUrl = (url: string | null | undefined): string => {
+    if (!url) return 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600';
+    if (url.startsWith('/')) return `http://localhost:8080${url}`;
+    return url;
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -138,28 +163,43 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
                 </Button>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {landlordProperties.map((property) => (
-                    <div key={property.id} className="flex items-center gap-4 p-4 border rounded-lg hover:bg-gray-50">
-                      <img
-                        src={property.image}
-                        alt={property.title}
-                        className="w-20 h-20 object-cover rounded-lg"
-                      />
-                      <div className="flex-1">
-                        <h3 className="text-sm">{property.title}</h3>
-                        <p className="text-xs text-gray-600">{property.address}</p>
-                        <div className="flex items-center gap-4 mt-2">
-                          <span className="text-xs">${property.price}/mo</span>
-                          <span className={`text-xs px-2 py-1 rounded-full ${property.available ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
-                            {property.available ? 'Available' : 'Occupied'}
-                          </span>
+                {loading ? (
+                  <div className="flex items-center justify-center h-32">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                  </div>
+                ) : properties.length === 0 ? (
+                  <p className="text-gray-500 text-center py-8">No properties yet. Click "Add Property" to get started.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {properties.slice(0, 5).map((property) => (
+                      <div key={property.propertyId} className="flex items-center gap-4 p-4 border rounded-lg hover:bg-gray-50">
+                        <img
+                          src={getImageUrl(property.primaryImageUrl)}
+                          alt={property.propertyName}
+                          className="w-20 h-20 object-cover rounded-lg"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=200';
+                          }}
+                        />
+                        <div className="flex-1">
+                          <h3 className="text-sm">{property.propertyName}</h3>
+                          <p className="text-xs text-gray-600">{property.fullAddress}</p>
+                          <div className="flex items-center gap-4 mt-2">
+                            <span className="text-xs">${property.monthlyRent.toLocaleString()}/mo</span>
+                            <span className={`text-xs px-2 py-1 rounded-full ${
+                              property.availabilityStatus === 'AVAILABLE' ? 'bg-green-100 text-green-700' : 
+                              property.availabilityStatus === 'RENTED' ? 'bg-blue-100 text-blue-700' : 
+                              'bg-gray-100 text-gray-700'
+                            }`}>
+                              {property.availabilityStatus}
+                            </span>
+                          </div>
                         </div>
+                        <Button variant="outline" size="sm" onClick={() => setActiveTab('properties')}>Manage</Button>
                       </div>
-                      <Button variant="outline" size="sm">View Details</Button>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -193,7 +233,7 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
 
           {/* Properties Tab */}
           <TabsContent value="properties">
-            <PropertyListings properties={landlordProperties} userRole="landlord" />
+            <PropertyManagement landlordId={user.id} userEmail={user.email} />
           </TabsContent>
 
           {/* Payments Tab */}
