@@ -28,9 +28,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class PropertyManager extends User {
     
-    public PropertyManager(String email, String passwordHash, String firstName, String lastName,
-            String phoneNumber, UserType userType, String profileImageUrl, Boolean isActive,
+    public PropertyManager(Long userId, String email, String passwordHash, String firstName, String lastName,
+            String phoneNumber, String profileImageUrl, Boolean isActive,
             LocalDateTime createdAt, LocalDateTime updatedAt){
-        super(email, passwordHash, firstName, lastName, email, phoneNumber, userType, profileImageUrl, createdAt, updatedAt);
+        super(userId, email, passwordHash, firstName, lastName, phoneNumber, UserType.PROPERTY_MANAGER, profileImageUrl, isActive, createdAt, updatedAt);
     }
 }

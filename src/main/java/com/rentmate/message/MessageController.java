@@ -271,6 +271,55 @@ public class MessageController {
     }
 
     // =========================================================================
+    // THREAD RESOLUTION
+    // =========================================================================
+
+    /**
+     * Mark a thread as resolved (landlord/property manager only)
+     * PUT /api/messages/{messageId}/resolve?email={email}
+     */
+    @PutMapping("/{messageId}/resolve")
+    public ResponseEntity<?> markThreadAsResolved(
+            @PathVariable Long messageId,
+            @RequestParam String email) {
+        try {
+            MessageDTO message = messageService.markThreadAsResolved(messageId, email);
+            return ResponseEntity.ok(message);
+        } catch (EntityNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(errorResponse(e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(errorResponse("Failed to resolve thread: " + e.getMessage()));
+        }
+    }
+
+    // =========================================================================
+    // PAGINATION / LAZY LOADING
+    // =========================================================================
+
+    /**
+     * Get messages with pagination for lazy loading
+     * GET /api/messages/paginated?email={email}&page={page}&size={size}
+     */
+    @GetMapping("/paginated")
+    public ResponseEntity<?> getMessagesWithPagination(
+            @RequestParam String email,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        try {
+            List<MessageDTO> messages = messageService.getMessagesWithPagination(email, page, size);
+            return ResponseEntity.ok(messages);
+        } catch (EntityNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(errorResponse("Failed to get messages: " + e.getMessage()));
+        }
+    }
+
+    // =========================================================================
     // HELPER METHODS
     // =========================================================================
 

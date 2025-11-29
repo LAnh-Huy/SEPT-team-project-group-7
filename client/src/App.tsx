@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { USER_ROLES, User } from './constants/user';
 
 import { LoginPage } from './components/LoginPage';
+import { SignupPage } from './components/SignupPage';
 import { TenantDashboard } from './components/TenantDashboard';
 import { LandlordDashboard } from './components/LandlordDashboard';
 import { PropertyManagerDashboard } from './components/PropertyManagerDashboard';
@@ -70,6 +71,9 @@ export default function App() {
         <Routes>
           <Route path="/login" element={
             currentUser ? <Navigate to="/" replace /> : <LoginPage onLogin={handleLogin} />
+          } />
+          <Route path="/signup" element={
+            currentUser ? <Navigate to="/" replace /> : <SignupPage />
           } />
           <Route path="/property/:propertyId" element={
             currentUser ? <PropertyDetailPage /> : <Navigate to="/login" replace />

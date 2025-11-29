@@ -6,6 +6,8 @@ import com.rentmate.user.User;
 import com.rentmate.user.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -256,5 +258,47 @@ public class MessageServiceImpl implements MessageService {
         if (message == null) return "";
         if (message.length() <= maxLength) return message;
         return message.substring(0, maxLength - 3) + "...";
+    }
+
+    @Override
+    public MessageDTO markThreadAsResolved(Long messageId, String email) {
+        User user = getUserByEmail(email);
+        Message message = messageRepository.findById(messageId)
+                .orElseThrow(() -> new EntityNotFoundException("Message not found with ID: " + messageId));
+        
+        // Only landlord, property manager, or admin can mark as resolved
+        String userType = user.getClass().getSimpleName().toUpperCase();
+        if (!userType.equals("LANDLORD") && !userType.equals("PROPERTYMANAGER") && !userType.equals("ADMIN")) {
+            throw new IllegalArgumentException("Only landlords, property managers, or admins can mark threads as resolved");
+        }
+        
+        // Only receiver of the message (landlord/PM) can resolve
+        if (!message.getReceiver().getUserId().equals(user.getUserId()) && 
+            !message.getSender().getUserId().equals(user.getUserId())) {
+            throw new IllegalArgumentException("You are not authorized to resolve this thread");
+        }
+        
+        message.setIsResolved(true);
+        message.setResolvedAt(LocalDateTime.now());
+        Message savedMessage = messageRepository.save(message);
+        
+        return MessageDTO.fromEntity(savedMessage);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MessageDTO> getMessagesWithPagination(String email, int page, int size) {
+        User user = getUserByEmail(email);
+        Long userId = user.getUserId();
+        
+        Pageable pageable = PageRequest.of(page, size);
+        
+        // Get paginated messages where user is sender or receiver
+        List<Message> messages = messageRepository.findByReceiverUserIdOrSenderUserIdOrderBySentAtAsc(
+                userId, userId, pageable);
+        
+        return messages.stream()
+                .map(MessageDTO::fromEntity)
+                .collect(Collectors.toList());
     }
 }

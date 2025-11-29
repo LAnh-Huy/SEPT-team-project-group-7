@@ -28,9 +28,9 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Landlord extends User {
     
-    public Landlord(String email, String passwordHash, String firstName, String lastName,
-            String phoneNumber, UserType userType, String profileImageUrl, Boolean isActive,
+    public Landlord(Long userId, String email, String passwordHash, String firstName, String lastName,
+            String phoneNumber, String profileImageUrl, Boolean isActive,
             LocalDateTime createdAt, LocalDateTime updatedAt){
-        super(email, passwordHash, firstName, lastName, email, phoneNumber, userType, profileImageUrl, createdAt, updatedAt);
+        super(userId, email, passwordHash, firstName, lastName, phoneNumber, UserType.LANDLORD, profileImageUrl, isActive, createdAt, updatedAt);
     }
 }

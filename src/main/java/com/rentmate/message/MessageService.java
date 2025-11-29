@@ -101,4 +101,21 @@ public interface MessageService {
      * @param email The email of the user (to verify ownership)
      */
     void deleteMessage(Long messageId, String email);
+
+    /**
+     * Mark a thread as resolved (landlord/property manager only)
+     * @param messageId The ID of the message/thread to resolve
+     * @param email The email of the user (to verify landlord/property manager)
+     * @return The updated message DTO with resolved status
+     */
+    MessageDTO markThreadAsResolved(Long messageId, String email);
+
+    /**
+     * Get all messages with pagination support for lazy loading
+     * @param email The email of the user
+     * @param page Page number (0-based)
+     * @param size Number of messages per page
+     * @return List of messages for the requested page
+     */
+    List<MessageDTO> getMessagesWithPagination(String email, int page, int size);
 }

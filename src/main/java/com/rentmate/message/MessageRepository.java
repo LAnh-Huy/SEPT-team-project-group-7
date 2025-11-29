@@ -2,6 +2,7 @@ package com.rentmate.message;
 
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -89,4 +90,13 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
            "ORDER BY m.sent_at DESC", 
            nativeQuery = true)
     List<Message> findLatestMessagesPerConversation(@Param("userId") Long userId);
+
+    /**
+     * Find messages with pagination for lazy loading (ordered oldest to newest)
+     */
+    @Query("SELECT m FROM Message m WHERE m.sender.userId = :userId1 OR m.receiver.userId = :userId2 ORDER BY m.sentAt ASC")
+    List<Message> findByReceiverUserIdOrSenderUserIdOrderBySentAtAsc(
+            @Param("userId1") Long userId1, 
+            @Param("userId2") Long userId2, 
+            Pageable pageable);
 }

@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.rentmate.user.User;
 import com.rentmate.user.User.UserType;
 import com.rentmate.user.UserRepository;
+import com.rentmate.tenant.Tenant;
+import com.rentmate.landlord.Landlord;
+import com.rentmate.propertymanager.PropertyManager;
 
 /**
  * =============================================================================
@@ -201,20 +204,59 @@ public class TempAuthController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
         }
 
-        // Create new user with hashed password
-        User newUser = new User(
-            null,                                          // userId (auto-generated)
-            request.getEmail(),                            // email
-            passwordEncoder.encode(request.getPassword()), // passwordHash
-            request.getFirstName(),                        // firstName
-            request.getLastName(),                         // lastName
-            request.getPhoneNumber(),                      // phoneNumber
-            userType,                                      // userType
-            null,                                          // profileImageUrl
-            true,                                          // isActive
-            null,                                          // createdAt (auto-set)
-            null                                           // updatedAt (auto-set)
-        );
+        // Create the appropriate user subclass based on role
+        // This is required because we use SINGLE_TABLE inheritance with discriminator values
+        User newUser;
+        String hashedPassword = passwordEncoder.encode(request.getPassword());
+        
+        switch (userType) {
+            case TENANT:
+                newUser = new Tenant(
+                    null,                          // userId (auto-generated)
+                    request.getEmail(),            // email
+                    hashedPassword,                // passwordHash
+                    request.getFirstName(),        // firstName
+                    request.getLastName(),         // lastName
+                    request.getPhoneNumber(),      // phoneNumber
+                    null,                          // profileImageUrl
+                    true,                          // isActive
+                    null,                          // createdAt (auto-set)
+                    null                           // updatedAt (auto-set)
+                );
+                break;
+            case LANDLORD:
+                newUser = new Landlord(
+                    null,                          // userId (auto-generated)
+                    request.getEmail(),            // email
+                    hashedPassword,                // passwordHash
+                    request.getFirstName(),        // firstName
+                    request.getLastName(),         // lastName
+                    request.getPhoneNumber(),      // phoneNumber
+                    null,                          // profileImageUrl
+                    true,                          // isActive
+                    null,                          // createdAt (auto-set)
+                    null                           // updatedAt (auto-set)
+                );
+                break;
+            case PROPERTY_MANAGER:
+                newUser = new PropertyManager(
+                    null,                          // userId (auto-generated)
+                    request.getEmail(),            // email
+                    hashedPassword,                // passwordHash
+                    request.getFirstName(),        // firstName
+                    request.getLastName(),         // lastName
+                    request.getPhoneNumber(),      // phoneNumber
+                    null,                          // profileImageUrl
+                    true,                          // isActive
+                    null,                          // createdAt (auto-set)
+                    null                           // updatedAt (auto-set)
+                );
+                break;
+            default:
+                response.put("success", false);
+                response.put("message", "Invalid role. Use: TENANT, LANDLORD, or PROPERTY_MANAGER");
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+        }
 
         // Save to database
         User savedUser = userRepository.save(newUser);
