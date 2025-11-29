@@ -86,6 +86,9 @@ public class Property {
     @Column(name = "is_active")
     private Boolean isActive = true;
 
+    @Column(name = "primary_image_url", length = 500)
+    private String primaryImageUrl;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -307,6 +310,14 @@ public class Property {
         this.isActive = isActive;
     }
 
+    public String getPrimaryImageUrl() {
+        return primaryImageUrl;
+    }
+
+    public void setPrimaryImageUrl(String primaryImageUrl) {
+        this.primaryImageUrl = primaryImageUrl;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -324,10 +335,10 @@ public class Property {
     }
 
     public enum PropertyType {
-        APARTMENT, HOUSE, CONDO, STUDIO, TOWNHOUSE
+        APARTMENT, HOUSE, CONDO, STUDIO, TOWNHOUSE, DUPLEX, OTHER
     }
 
     public enum AvailabilityStatus {
-        AVAILABLE, RENTED, MAINTENANCE, UNAVAILABLE
+        AVAILABLE, RENTED, PENDING, MAINTENANCE, UNAVAILABLE
     }
 }

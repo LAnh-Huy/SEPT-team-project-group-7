@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User } from '../constants/user';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Home, MessageSquare, Wrench, FileText, Building2, LogOut, AlertCircle } from 'lucide-react';
-import { PropertyListings } from './PropertyListings';
+import { Home, MessageSquare, Wrench, FileText, Building2, LogOut, AlertCircle, Loader2 } from 'lucide-react';
+import { AllProperties } from './property-manager/AllProperties';
 import { MaintenanceRequestForm } from './MaintenanceRequestForm';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
-import { mockProperties, mockMaintenanceRequests } from '../lib/mockData';
+import { mockMaintenanceRequests } from '../lib/mockData';
+import { api, PropertyDTO } from '../lib/api';
 
 interface PropertyManagerDashboardProps {
   user: User;
@@ -17,9 +18,27 @@ interface PropertyManagerDashboardProps {
 
 export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
+  const [properties, setProperties] = useState<PropertyDTO[]>([]);
+  const [loading, setLoading] = useState(true);
   
-  // Mock property manager's data
-  const managedProperties = mockProperties;
+  // Fetch all properties from API
+  useEffect(() => {
+    const fetchProperties = async () => {
+      try {
+        setLoading(true);
+        const data = await api.properties.getAll();
+        setProperties(data);
+      } catch (err) {
+        console.error('Error fetching properties:', err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProperties();
+  }, []);
+  
+  // Use real property data for stats
+  const managedProperties = properties;
   const allRequests = mockMaintenanceRequests;
   const pendingRequests = allRequests.filter(r => r.status === 'pending').length;
   const inProgressRequests = allRequests.filter(r => r.status === 'in-progress').length;
@@ -194,25 +213,35 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
                   <CardDescription>Maintenance overview by property</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <div className="space-y-3">
-                    {managedProperties.slice(0, 4).map((property) => {
-                      const propRequests = allRequests.filter(r => r.propertyId === property.id);
-                      const openRequests = propRequests.filter(r => r.status !== 'completed').length;
-                      
-                      return (
-                        <div key={property.id} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div className="flex-1">
-                            <p className="text-sm">{property.title}</p>
-                            <p className="text-xs text-gray-600">{property.address}</p>
+                  {loading ? (
+                    <div className="flex items-center justify-center h-32">
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    </div>
+                  ) : properties.length === 0 ? (
+                    <p className="text-gray-500 text-center py-4">No properties available</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {properties.slice(0, 4).map((property) => {
+                        return (
+                          <div key={property.propertyId} className="flex items-center justify-between p-3 border rounded-lg">
+                            <div className="flex-1">
+                              <p className="text-sm">{property.propertyName}</p>
+                              <p className="text-xs text-gray-600">{property.fullAddress}</p>
+                            </div>
+                            <div className="text-right">
+                              <span className={`text-xs px-2 py-1 rounded-full ${
+                                property.availabilityStatus === 'AVAILABLE' ? 'bg-green-100 text-green-700' : 
+                                property.availabilityStatus === 'RENTED' ? 'bg-blue-100 text-blue-700' : 
+                                'bg-gray-100 text-gray-700'
+                              }`}>
+                                {property.availabilityStatus}
+                              </span>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <p className="text-sm">{openRequests}</p>
-                            <p className="text-xs text-gray-600">open issues</p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -225,7 +254,7 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
 
           {/* Properties Tab */}
           <TabsContent value="properties">
-            <PropertyListings properties={managedProperties} userRole="property-manager" />
+            <AllProperties />
           </TabsContent>
 
           {/* Messages Tab */}
