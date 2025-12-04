@@ -1,0 +1,366 @@
+================================================================================
+                    PROPERTY BACKEND TEST DOCUMENTATION
+================================================================================
+                    Total Tests: 60 (across 4 test files)
+================================================================================
+
+This document explains all JUnit tests for the property backend functionality.
+The tests are organized into 4 test files with different testing approaches:
+
+================================================================================
+FILE 1: PropertyTest.java (14 tests)
+================================================================================
+Type: Unit Tests for Property Entity
+Purpose: Tests Property entity creation, enums, and field behavior
+
+Tests:
+------
+1. testPropertyCreation
+   - Verifies property is created with correct ID, landlordId, name, and type
+
+2. testPropertyAddress
+   - Verifies all address fields (line1, line2, city, state, postal, country)
+
+3. testPropertySpecifications
+   - Verifies bedrooms, bathrooms, square footage, and description
+
+4. testPropertyFinancialDetails
+   - Verifies monthly rent and security deposit are set correctly
+
+5. testDefaultAvailabilityStatus
+   - Verifies new properties default to AVAILABLE status
+
+6. testDefaultIsActive
+   - Verifies new properties default to isActive=true
+
+7. testChangeToRentedStatus
+   - Verifies availability status can be changed to RENTED
+
+8. testChangeToPendingStatus
+   - Verifies availability status can be changed to PENDING
+
+9. testChangeToMaintenanceStatus
+   - Verifies availability status can be changed to MAINTENANCE
+
+10. testPropertyTypeEnum
+    - Verifies all 7 property types: APARTMENT, HOUSE, CONDO, STUDIO, 
+      TOWNHOUSE, DUPLEX, OTHER
+
+11. testAvailabilityStatusEnum
+    - Verifies all 5 availability statuses: AVAILABLE, RENTED, PENDING,
+      MAINTENANCE, UNAVAILABLE
+
+12. testPropertyGeoLocation
+    - Verifies latitude and longitude can be set for map integration
+
+13. testSoftDelete
+    - Verifies property can be soft-deleted by setting isActive=false
+
+14. testFullConstructor
+    - Verifies full constructor initializes all fields correctly
+
+
+================================================================================
+FILE 2: PropertyServiceTest.java (20 tests)
+================================================================================
+Type: Unit Tests with Mocks for PropertyServiceImpl
+Purpose: Tests business logic with mocked repositories
+
+GET ALL PROPERTIES TESTS (2 tests):
+-----------------------------------
+1. testGetAllPropertiesReturnsOnlyActive
+   - getAllProperties() filters out inactive properties
+
+2. testGetAllPropertiesEmpty
+   - Returns empty list when no properties exist
+
+GET AVAILABLE PROPERTIES TESTS (1 test):
+----------------------------------------
+3. testGetAvailableProperties
+   - Returns only AVAILABLE and active properties
+
+GET PROPERTY BY ID TESTS (2 tests):
+-----------------------------------
+4. testGetPropertyByIdFound
+   - Returns property details when ID exists
+
+5. testGetPropertyByIdNotFound
+   - Throws RuntimeException when ID doesn't exist
+
+GET PROPERTIES BY LANDLORD TESTS (2 tests):
+-------------------------------------------
+6. testGetPropertiesByLandlordId
+   - Returns ALL landlord properties including inactive ones
+
+7. testGetPropertiesByLandlordIdEmpty
+   - Returns empty list for landlord with no properties
+
+CREATE PROPERTY TESTS (2 tests):
+--------------------------------
+8. testCreateProperty
+   - Saves and returns new property with correct fields
+
+9. testCreatePropertyDefaultCountry
+   - Sets default country to "USA" when not provided
+
+UPDATE PROPERTY TESTS (3 tests):
+--------------------------------
+10. testUpdatePropertyByOwner
+    - Landlord can update their own property
+
+11. testUpdatePropertyUnauthorized
+    - Non-owner landlord cannot update property (throws exception)
+
+12. testUpdatePropertyByPropertyManager
+    - Property manager can update ANY property (bypass owner check)
+
+DELETE PROPERTY TESTS (3 tests):
+--------------------------------
+13. testDeletePropertySoftDelete
+    - Delete sets isActive=false (soft delete, not hard delete)
+
+14. testDeletePropertyUnauthorized
+    - Non-owner landlord cannot delete property
+
+15. testDeletePropertyByPropertyManager
+    - Property manager can delete ANY property
+
+UPDATE STATUS TESTS (2 tests):
+------------------------------
+16. testUpdatePropertyStatus
+    - Changes availability status (AVAILABLE -> RENTED)
+
+17. testUpdatePropertyActiveStatus
+    - Toggles isActive status for show/hide on listings
+
+SEARCH PROPERTIES TESTS (3 tests):
+----------------------------------
+18. testSearchPropertiesByCity
+    - Filters properties by city name (case-insensitive)
+
+19. testSearchPropertiesByType
+    - Filters properties by property type (APARTMENT, CONDO, etc.)
+
+20. testSearchPropertiesByBedrooms
+    - Filters properties by min/max bedroom count
+
+
+================================================================================
+FILE 3: PropertyControllerTest.java (18 tests)
+================================================================================
+Type: Integration Tests for REST API
+Purpose: Tests all PropertyController endpoints using MockMvc
+
+GET AVAILABLE PROPERTIES TESTS (2 tests):
+-----------------------------------------
+1. testGetAvailableProperties
+   - GET /api/properties/available - Returns 200 with property list
+
+2. testGetAvailablePropertiesEmpty
+   - GET /api/properties/available - Returns empty array when no properties
+
+GET ALL PROPERTIES TESTS (1 test):
+----------------------------------
+3. testGetAllProperties
+   - GET /api/properties/all - Returns all active properties
+
+GET PROPERTY BY ID TESTS (2 tests):
+-----------------------------------
+4. testGetPropertyByIdFound
+   - GET /api/properties/{id} - Returns 200 with property details
+
+5. testGetPropertyByIdNotFound
+   - GET /api/properties/{id} - Returns 404 for non-existent ID
+
+GET PROPERTIES BY LANDLORD TESTS (2 tests):
+-------------------------------------------
+6. testGetPropertiesByLandlordId
+   - GET /api/properties/landlord/{id} - Returns landlord's properties
+
+7. testGetMyProperties
+   - GET /api/properties/my-properties - Returns current user's properties
+   - Uses X-User-Email header for authentication
+
+CREATE PROPERTY TESTS (1 test):
+-------------------------------
+8. testCreateProperty
+   - POST /api/properties - Creates property and returns 200
+   - Requires X-User-Email header
+
+UPDATE PROPERTY TESTS (2 tests):
+--------------------------------
+9. testUpdateProperty
+   - PUT /api/properties/{id} - Updates and returns 200
+
+10. testUpdatePropertyError
+    - PUT /api/properties/{id} - Returns 400 on authorization error
+
+DELETE PROPERTY TESTS (2 tests):
+--------------------------------
+11. testDeleteProperty
+    - DELETE /api/properties/{id} - Returns 200 with success message
+
+12. testDeletePropertyUnauthorized
+    - DELETE /api/properties/{id} - Returns 400 with error message
+
+UPDATE STATUS TESTS (2 tests):
+------------------------------
+13. testUpdatePropertyStatus
+    - PATCH /api/properties/{id}/status - Updates availability status
+
+14. testUpdatePropertyActiveStatus
+    - PATCH /api/properties/{id}/active - Toggles active/inactive status
+
+SEARCH PROPERTIES TESTS (3 tests):
+----------------------------------
+15. testSearchPropertiesByCity
+    - GET /api/properties/search?city=X - Filters by city
+
+16. testSearchPropertiesMultipleFilters
+    - GET /api/properties/search - Combines city, type, bedroom filters
+
+17. testSearchPropertiesNoMatches
+    - GET /api/properties/search - Returns empty array for no matches
+
+
+================================================================================
+FILE 4: PropertyDTOTest.java (10 tests)
+================================================================================
+Type: Unit Tests for DTOs
+Purpose: Tests PropertyDTO and CreatePropertyRequest data transfer objects
+
+PROPERTY DTO FROM ENTITY TESTS (8 tests):
+-----------------------------------------
+1. testFromEntityConversion
+   - Verifies entity-to-DTO conversion for basic fields
+
+2. testFromEntityFullAddressWithLine2
+   - Builds full address string: "123 St, Unit 5, City, State ZIP"
+
+3. testFromEntityFullAddressWithoutLine2
+   - Builds address without unit number when addressLine2 is null
+
+4. testFromEntityEmptyAddressLine2
+   - Handles empty string addressLine2 (omits from address)
+
+5. testFromEntityFinancialDetails
+   - Converts monthlyRent and securityDeposit correctly
+
+6. testFromEntitySpecifications
+   - Converts bedrooms, bathrooms, sqft, description
+
+7. testFromEntityStatusAndAvailability
+   - Converts availability status, availableFrom date, isActive
+
+8. testFromEntityNullPropertyType
+   - Handles null propertyType gracefully
+
+CREATE PROPERTY REQUEST TESTS (2 tests):
+----------------------------------------
+9. testCreatePropertyRequestGettersSetters
+   - Verifies all getters and setters work correctly
+
+10. testCreatePropertyRequestOptionalFields
+    - Verifies optional fields default to null
+
+
+================================================================================
+                           TEST COVERAGE SUMMARY
+================================================================================
+
+ENTITY COVERAGE:
+- Property.java: All fields, enums, constructors, defaults
+
+SERVICE COVERAGE:
+- getAllProperties(): Active filtering
+- getAvailableProperties(): Status + active filtering
+- getPropertyById(): Found and not found cases
+- getPropertiesByLandlordId(): All properties (including inactive)
+- createProperty(): New property creation, defaults
+- updateProperty(): Owner, non-owner, property manager cases
+- deleteProperty(): Soft delete, authorization
+- updatePropertyStatus(): Availability status changes
+- updatePropertyActiveStatus(): Toggle visibility
+- searchProperties(): City, type, bedroom filters
+
+CONTROLLER COVERAGE:
+- GET /api/properties/available
+- GET /api/properties/all
+- GET /api/properties/{id}
+- GET /api/properties/landlord/{id}
+- GET /api/properties/my-properties
+- POST /api/properties
+- PUT /api/properties/{id}
+- DELETE /api/properties/{id}
+- PATCH /api/properties/{id}/status
+- PATCH /api/properties/{id}/active
+- GET /api/properties/search
+
+DTO COVERAGE:
+- PropertyDTO.fromEntity()
+- PropertyDTO full address building
+- CreatePropertyRequest all fields
+
+================================================================================
+                         HOW TO RUN TESTS
+================================================================================
+
+Run all property tests:
+  ./mvnw test -Dtest="com.rentmate.property.*"
+
+Run specific test file:
+  ./mvnw test -Dtest=PropertyTest
+  ./mvnw test -Dtest=PropertyServiceTest
+  ./mvnw test -Dtest=PropertyControllerTest
+  ./mvnw test -Dtest=PropertyDTOTest
+
+Run with verbose output:
+  ./mvnw test -Dtest="com.rentmate.property.*" -X
+
+================================================================================
+                         AUTHORIZATION LOGIC
+================================================================================
+
+The property system has role-based authorization:
+
+1. LANDLORD:
+   - Can CREATE properties (automatically assigned as owner)
+   - Can UPDATE their own properties only
+   - Can DELETE their own properties only
+   - Can VIEW all available properties
+   - Can VIEW all their own properties (including inactive)
+
+2. PROPERTY_MANAGER:
+   - Can UPDATE any property (bypass owner check)
+   - Can DELETE any property (bypass owner check)
+   - Can VIEW all properties
+
+3. TENANT:
+   - Can VIEW available properties only
+   - Cannot create, update, or delete properties
+
+================================================================================
+                         SOFT DELETE BEHAVIOR
+================================================================================
+
+Properties use soft delete (isActive=false) instead of hard delete:
+- DELETE endpoint sets isActive=false
+- Property remains in database for historical records
+- Inactive properties hidden from tenant property search
+- Landlord can still see their inactive properties
+- Property can be reactivated by setting isActive=true
+
+================================================================================
+                    PROPERTY AVAILABILITY STATES
+================================================================================
+
+1. AVAILABLE - Property can be rented
+2. RENTED - Currently occupied by tenant
+3. PENDING - Application in progress
+4. MAINTENANCE - Under repair/renovation
+5. UNAVAILABLE - Temporarily off market
+
+Only AVAILABLE properties appear in tenant search.
+Landlords and Property Managers can see all states.
+
+================================================================================

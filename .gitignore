@@ -31,3 +31,60 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Compiled class files
+*.class
+target/
+bin/
+
+# Log files
+*.log
+logs/
+
+# Maven
+.mvn/
+mvnw
+mvnw.cmd
+
+# Gradle
+.gradle/
+build/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+
+# Eclipse
+.project
+.classpath
+.settings/
+
+# VS Code
+.vscode/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# Application properties (contains sensitive data)
+# Uncomment in production:
+# application.properties
+# application-*.properties
+
+# Database backups
+*.sql.backup
+backup_*.sql
+
+# Environment variables
+.env
+
+# ignore node modules and package lock at all locations
+node_modules/
+**/node_modules/
+
+
+package-lock.json
+**/package-lock.json
