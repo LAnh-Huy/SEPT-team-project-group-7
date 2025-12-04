@@ -1,0 +1,305 @@
+================================================================================
+                    ACCEPTANCE TEST DOCUMENTATION
+                    Non-Functional Requirements Testing
+                    RentMate Property Management System
+================================================================================
+
+OVERVIEW
+--------
+This document describes the acceptance tests for non-functional requirements
+covering messaging, property, and authentication systems. Tests are based on
+the NFRs defined in the project requirements document.
+
+================================================================================
+TEST FILES CREATED
+================================================================================
+
+1. PerformanceTest.java (12 tests)
+   - General performance and load testing
+   - NF1, NF2, NF3 compliance verification
+
+2. SecurityAcceptanceTest.java (24 tests)
+   - Security requirements testing
+   - BCrypt, RBAC, input validation, sanitization
+
+3. MessagingAcceptanceTest.java (18 tests)
+   - Messaging system acceptance tests
+   - Performance, security, reliability
+
+4. PropertyAcceptanceTest.java (24 tests)
+   - Property system acceptance tests
+   - Performance, security, reliability
+
+5. AuthAcceptanceTest.java (21 tests)
+   - Authentication system acceptance tests
+   - Performance, security, RBAC, reliability
+
+TOTAL: 99 Acceptance Tests
+
+================================================================================
+NON-FUNCTIONAL REQUIREMENTS COVERAGE
+================================================================================
+
+NF1: Supported Concurrent Users (20 users)
+------------------------------------------
+Tests that verify the system supports 20 concurrent users:
+
+PerformanceTest:
+  - testConcurrentPropertyBrowsing: 20 users browsing properties
+  - testConcurrentMessageSending: 20 users sending messages
+  - testConcurrentLoginAttempts: 20 users logging in
+  - testMixedWorkloadConcurrency: 20 users with mixed operations
+
+MessagingAcceptanceTest:
+  - testConcurrentInboxViewing: 20 users viewing inboxes
+  - testConcurrentMessageSending: 20 users sending messages
+
+PropertyAcceptanceTest:
+  - testConcurrentPropertyBrowsing: 20 users browsing listings
+  - testConcurrentPropertySearch: 20 users searching
+
+AuthAcceptanceTest:
+  - testConcurrentLogins: 20 users logging in
+  - testConcurrentRegistrations: 20 users registering
+
+--------------------------------------------------------------------------------
+
+NF2: Page Load Time and Search Response Time (< 2 seconds)
+-----------------------------------------------------------
+Tests that verify all operations respond within 2 seconds:
+
+PerformanceTest:
+  - testHealthEndpointResponseTime
+  - testPropertyListingsResponseTime
+  - testPropertySearchResponseTime
+  - testMessagesInboxResponseTime
+  - testAuthLoginResponseTime
+  - testAverageResponseTime
+  - testResponseTimeConsistency
+
+MessagingAcceptanceTest:
+  - testInboxLoadingTime
+  - testSentMessagesLoadingTime
+  - testMessageSendingTime
+  - testConversationLoadingTime
+  - testAverageMessagingResponseTime
+
+PropertyAcceptanceTest:
+  - testPropertyListingsLoadTime
+  - testSinglePropertyLoadTime
+  - testPropertySearchByCityTime
+  - testPropertySearchByRentTime
+  - testPropertySearchMultipleFiltersTime
+  - testPropertiesByLandlordTime
+  - testAveragePropertyResponseTime
+
+AuthAcceptanceTest:
+  - testLoginResponseTime
+  - testRegistrationResponseTime
+  - testFailedLoginResponseTime
+  - testAverageAuthResponseTime
+
+--------------------------------------------------------------------------------
+
+NF3: Performance Testing Scope (20 normal, 100 stress)
+------------------------------------------------------
+Tests for normal operation (20 users) and stress testing (100 users):
+
+PerformanceTest:
+  - testStressLoad100Users: 100 concurrent requests
+
+MessagingAcceptanceTest:
+  - testStressMessageOperations: 100 concurrent message operations
+
+PropertyAcceptanceTest:
+  - testStressPropertyRequests: 100 concurrent property requests
+
+AuthAcceptanceTest:
+  - testStressAuthOperations: 100 concurrent auth operations
+
+================================================================================
+SECURITY REQUIREMENTS COVERAGE
+================================================================================
+
+Password Security (BCrypt)
+--------------------------
+SecurityAcceptanceTest:
+  - testBcryptPasswordHashing
+  - testPasswordsNotStoredPlainText
+  - testBcryptWorkFactor (cost >= 10)
+
+AuthAcceptanceTest:
+  - testPasswordNotInResponse
+
+--------------------------------------------------------------------------------
+
+Role-Based Access Control (RBAC)
+--------------------------------
+SecurityAcceptanceTest:
+  - testTenantRoleAssignment
+  - testLandlordRoleAssignment
+  - testPropertyManagerRoleAssignment
+  - testInvalidRoleRejection
+
+AuthAcceptanceTest:
+  - testTenantRoleAssignment
+  - testLandlordRoleAssignment
+  - testPropertyManagerRoleAssignment
+  - testInvalidRoleRejected
+
+PropertyAcceptanceTest:
+  - testPropertyListingsPublicAccess
+  - testPropertySearchPublicAccess
+  - testPropertyCreationRequiresAuth
+
+--------------------------------------------------------------------------------
+
+Input Validation & Sanitization (SQL Injection, XSS)
+----------------------------------------------------
+SecurityAcceptanceTest:
+  - testSqlInjectionInLoginEmail
+  - testSqlInjectionInLoginPassword
+  - testSqlInjectionInPropertySearch
+  - testXssInRegistrationFirstName
+  - testXssInMessageContent
+  - testInvalidEmailFormatRejected
+  - testEmailWithoutDomainRejected
+  - testSpecialCharactersInPassword
+  - testUnicodeCharactersInNames
+
+MessagingAcceptanceTest:
+  - testXssInMessageContent
+  - testXssInMessageSubject
+  - testSqlInjectionInMessageQuery
+  - testInvalidUserIdInMessage
+
+PropertyAcceptanceTest:
+  - testSqlInjectionInCitySearch
+  - testSqlInjectionInRentSearch
+  - testXssInPropertySearch
+  - testInvalidPropertyId
+  - testNonNumericPropertyId
+
+AuthAcceptanceTest:
+  - testSqlInjectionLoginEmail
+  - testSqlInjectionLoginPassword
+  - testXssInRegistration
+  - testInvalidEmailRejected
+  - testEmptyPasswordRejected
+  - testDuplicateEmailRejected
+
+--------------------------------------------------------------------------------
+
+Protected Routes & Authentication
+---------------------------------
+SecurityAcceptanceTest:
+  - testLoginNonExistentUserFails
+  - testLoginWrongPasswordFails
+  - testErrorMessagesDontRevealUserExistence
+  - testUnauthenticatedPropertyAccess
+  - testUnauthenticatedMessageSending
+  - testPublicEndpointsAccessible
+  - testPasswordNotReturnedInUserData
+  - testPasswordHashNotExposed
+
+AuthAcceptanceTest:
+  - testNonExistentUserLogin
+  - testWrongPasswordLogin
+  - testSuccessfulLoginReturnsData
+
+================================================================================
+RELIABILITY & DATA INTEGRITY TESTS
+================================================================================
+
+MessagingAcceptanceTest:
+  - testEmptyMessageContent
+  - testVeryLongMessageContent
+  - testUnicodeInMessages
+  - testNonExistentInbox
+  - testMessageTimestampConsistency
+  - testSenderReceiverPreserved
+
+PropertyAcceptanceTest:
+  - testNegativeRentValue
+  - testVeryLargeRentValue
+  - testEmptySearchParameters
+  - testNonExistentProperty
+  - testSearchNoMatches
+  - testResponseConsistency
+
+================================================================================
+HOW TO RUN TESTS
+================================================================================
+
+Run all acceptance tests:
+  ./mvnw test -Dtest="*AcceptanceTest,PerformanceTest,SecurityAcceptanceTest"
+
+Run specific test file:
+  ./mvnw test -Dtest="PerformanceTest"
+  ./mvnw test -Dtest="SecurityAcceptanceTest"
+  ./mvnw test -Dtest="MessagingAcceptanceTest"
+  ./mvnw test -Dtest="PropertyAcceptanceTest"
+  ./mvnw test -Dtest="AuthAcceptanceTest"
+
+Run with verbose output:
+  ./mvnw test -Dtest="*AcceptanceTest" -X
+
+================================================================================
+TEST METRICS
+================================================================================
+
+Performance Thresholds:
+  - MAX_RESPONSE_TIME: 2000ms (2 seconds)
+  - NORMAL_CONCURRENT_USERS: 20
+  - STRESS_CONCURRENT_USERS: 100
+  - SUCCESS_RATE_THRESHOLD: 90% (stress), 95% (normal)
+
+Security Validations:
+  - BCrypt cost factor: >= 10
+  - Password hash format: $2a$ or $2b$
+  - Password hash length: 60 characters
+
+================================================================================
+REQUIREMENTS TRACEABILITY
+================================================================================
+
+NF1 (20 Concurrent Users):
+  → PerformanceTest (4 tests)
+  → MessagingAcceptanceTest (2 tests)
+  → PropertyAcceptanceTest (2 tests)
+  → AuthAcceptanceTest (2 tests)
+
+NF2 (< 2 Second Response):
+  → PerformanceTest (7 tests)
+  → MessagingAcceptanceTest (5 tests)
+  → PropertyAcceptanceTest (7 tests)
+  → AuthAcceptanceTest (4 tests)
+
+NF3 (100 User Stress Test):
+  → PerformanceTest (1 test)
+  → MessagingAcceptanceTest (1 test)
+  → PropertyAcceptanceTest (1 test)
+  → AuthAcceptanceTest (1 test)
+
+Security (BCrypt, RBAC, Validation):
+  → SecurityAcceptanceTest (24 tests)
+  → AuthAcceptanceTest (multiple tests)
+
+Software Quality (Reliability, Maintainability):
+  → All test files include reliability tests
+
+================================================================================
+NOTES
+================================================================================
+
+1. Tests use timestamp-based unique email prefixes to avoid conflicts
+2. Concurrent tests use ExecutorService for parallel execution
+3. Stress tests allow for 10% degradation (90% success rate)
+4. Response time tests measure actual wall-clock time
+5. Security tests verify both prevention and graceful handling
+
+================================================================================
+CREATED: December 2024
+AUTHOR: RentMate Team
+VERSION: 1.0
+================================================================================
