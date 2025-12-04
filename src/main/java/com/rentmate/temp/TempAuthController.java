@@ -13,12 +13,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rentmate.landlord.Landlord;
+import com.rentmate.propertymanager.PropertyManager;
+import com.rentmate.tenant.Tenant;
 import com.rentmate.user.User;
 import com.rentmate.user.User.UserType;
 import com.rentmate.user.UserRepository;
-import com.rentmate.tenant.Tenant;
-import com.rentmate.landlord.Landlord;
-import com.rentmate.propertymanager.PropertyManager;
 
 /**
  * =============================================================================

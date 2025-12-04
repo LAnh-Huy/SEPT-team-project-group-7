@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { AlertCircle, CheckCircle2, Home, Loader2 } from 'lucide-react';
+import { AlertCircle, Home, Loader2 } from 'lucide-react';
 import { User, UserRole } from '../constants/user';
 // ============================================================================
 // FRONTEND → BACKEND CONNECTION
@@ -16,7 +15,7 @@ import { User, UserRole } from '../constants/user';
 // Example: api.auth.login() → POST http://localhost:8080/api/auth/login
 //          api.health.full() → GET http://localhost:8080/api/health/full
 // ============================================================================
-import { api, isBackendAvailable } from '../lib/api';
+import { api } from '../lib/api';
 
 /**
  * =============================================================================
@@ -62,8 +61,6 @@ import { api, isBackendAvailable } from '../lib/api';
  * @author RentMate Team
  */
 
-type BackendStatus = 'checking' | 'online' | 'offline';
-
 interface LoginPageProps {
   onLogin: (user: User) => void;
 }
@@ -72,38 +69,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   // Form state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
-  const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  useEffect(() => {
-      let mounted = true;
-
-      async function checkBackend() {
-        try {
-          const available = await isBackendAvailable();
-          if (mounted) {
-            setBackendStatus(available ? 'online' : 'offline');
-          }
-        } catch {
-          if (mounted) {
-            setBackendStatus('offline');
-          }
-        }
-      }
-
-      checkBackend();
-
-      return () => {
-        mounted = false;
-      };
-    }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // Validate form inputs
-    if (!email || !password || !selectedRole) {
+    if (!email || !password) {
       setError('Please fill in all fields');
       return;
     }
@@ -113,7 +86,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
     try {
       // Attempt to login via backend API
-      const response = await api.auth.login(email, password, selectedRole);
+      const response = await api.auth.login(email, password);
 
       if (response.success && response.user) {
         // Login successful - use data from backend
@@ -130,21 +103,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       }
     } catch (err) {
       // Handle connection errors
-      console.warn('Backend login failed, using mock login:', err);
-
-      // Fallback to mock login for development when backend is unavailable
-      if (backendStatus === 'offline') {
-        // Mock login - allows frontend development without backend
-        const user: User = {
-          id: '1',
-          name: email.split('@')[0],
-          email: email,
-          role: selectedRole
-        };
-        onLogin(user);
-      } else {
-        setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
-      }
+      console.error('Backend login failed:', err);
+      setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -163,28 +123,6 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           <CardDescription>
             Smart Rental Property Management System
           </CardDescription>
-
-          {/* Backend Status Indicator */}
-          <div className="flex items-center justify-center gap-2 text-sm">
-            {backendStatus === 'checking' && (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin text-gray-500" />
-                <span className="text-gray-500">Checking server...</span>
-              </>
-            )}
-            {backendStatus === 'online' && (
-              <>
-                <CheckCircle2 className="w-4 h-4 text-green-500" />
-                <span className="text-green-600">Server connected</span>
-              </>
-            )}
-            {backendStatus === 'offline' && (
-              <>
-                <AlertCircle className="w-4 h-4 text-yellow-500" />
-                <span className="text-yellow-600">Server offline (demo mode)</span>
-              </>
-            )}
-          </div>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -222,21 +160,6 @@ export function LoginPage({ onLogin }: LoginPageProps) {
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="role">Login As</Label>
-              <Select value={selectedRole || ''} onValueChange={(value: string) => setSelectedRole(value as UserRole)}>
-                <SelectTrigger id="role">
-                  <SelectValue placeholder="Select your role" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tenant">Tenant</SelectItem>
-                  <SelectItem value="landlord">Landlord</SelectItem>
-                  <SelectItem value="property-manager">Property Manager</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? (
                 <>
@@ -250,11 +173,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           </form>
 
           <div className="mt-6 text-center text-sm text-gray-600">
-            {backendStatus === 'online' ? (
-              <p>Use your registered email and password to login</p>
-            ) : (
-              <p>Demo mode: Any email/password with role selection</p>
-            )}
+            <p>Use your registered email and password to login</p>
           </div>
 
           <div className="mt-4 text-center">
