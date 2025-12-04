@@ -101,6 +101,7 @@
      * for API calls to work. See api.ts for the API client configuration.
      */
     server: {
+      host: '0.0.0.0',
       port: 3000,  // Frontend port - must match CORS config in TempCorsConfig.java
       open: true,
     },

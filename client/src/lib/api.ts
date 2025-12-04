@@ -53,9 +53,9 @@
  * In development, this points to the Spring Boot server on port 8080.
  * 
  * TODO: For production, use environment variable:
- * const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+ * const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://3.104.89.222:8080';
  */
-export const API_BASE_URL = 'http://localhost:8080';
+export const API_BASE_URL = 'http://3.104.89.222:8080';
 
 /**
  * API endpoints configuration.

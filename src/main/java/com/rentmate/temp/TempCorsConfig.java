@@ -70,7 +70,9 @@ public class TempCorsConfig {
                         // Allow requests from React development server
                         .allowedOrigins(
                             "http://localhost:3000",   // Vite dev server
-                            "http://127.0.0.1:3000"    // Alternative localhost
+                            "http://127.0.0.1:3000",    // Alternative localhost
+                            "http://0.0.0.0:3000",           // IPv4 public address
+                            "http://3.104.89.222:3000"            // IPv4 public ip
                         )
                         // HTTP methods that are allowed
                         .allowedMethods(
