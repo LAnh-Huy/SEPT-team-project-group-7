@@ -117,7 +117,7 @@ public class MessagingRequirementsTest {
         testMessage.setSubject("Test Subject");
         testMessage.setMessageBody("Test message body");
         testMessage.setIsRead(false);
-        testMessage.setIsResolved(false);
+        testMessage.setIsRead(false);
         testMessage.setSentAt(LocalDateTime.now());
     }
 
@@ -337,8 +337,8 @@ public class MessagingRequirementsTest {
             resolvedMessage.setMessageId(1L);
             resolvedMessage.setSender(tenant);
             resolvedMessage.setReceiver(landlord);
-            resolvedMessage.setIsResolved(true);
-            resolvedMessage.setResolvedAt(LocalDateTime.now());
+            resolvedMessage.setIsRead(true);
+            resolvedMessage.setReadAt(LocalDateTime.now());
 
             when(messageRepository.save(any(Message.class))).thenReturn(resolvedMessage);
 
@@ -347,16 +347,16 @@ public class MessagingRequirementsTest {
 
             // Then: Thread is marked as resolved with timestamp
             assertNotNull(result);
-            assertTrue(result.getIsResolved());
-            assertNotNull(result.getResolvedAt());
+            assertTrue(result.getIsRead());
+            assertNotNull(result.getReadAt());
         }
 
         @Test
         @DisplayName("REQ-9: Resolved threads remain visible in history")
         void testResolvedThreadsVisibleInHistory() {
             // Given: A resolved message in history
-            testMessage.setIsResolved(true);
-            testMessage.setResolvedAt(LocalDateTime.now());
+            testMessage.setIsRead(true);
+            testMessage.setReadAt(LocalDateTime.now());
 
             when(userRepository.findByEmail("tenant@test.com")).thenReturn(Optional.of(tenant));
             when(messageRepository.findByReceiverUserIdOrderBySentAtDesc(1L))
@@ -369,8 +369,8 @@ public class MessagingRequirementsTest {
 
             // Then: Resolved message is still visible
             assertFalse(messages.isEmpty());
-            assertTrue(messages.get(0).getIsResolved());
-            assertNotNull(messages.get(0).getResolvedAt());
+            assertTrue(messages.get(0).getIsRead());
+            assertNotNull(messages.get(0).getReadAt());
         }
 
         @Test

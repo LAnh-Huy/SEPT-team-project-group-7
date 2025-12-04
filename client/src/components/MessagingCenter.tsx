@@ -46,9 +46,13 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
       ]);
       setMessages(allMessages);
       setUnreadCount(unreadData.unreadCount);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to fetch messages:', err);
-      if (showLoading) setError('Failed to load messages. Please try again.');
+      let errorMsg = 'Failed to load messages. Please try again.';
+      if (err && err.message && err.message.includes('User not found')) {
+        errorMsg = `No user found for email: ${userEmail}. Please check your login or contact support.`;
+      }
+      if (showLoading) setError(errorMsg);
     } finally {
       if (showLoading) setLoading(false);
     }

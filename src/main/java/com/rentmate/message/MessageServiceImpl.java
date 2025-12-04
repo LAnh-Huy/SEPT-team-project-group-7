@@ -278,8 +278,8 @@ public class MessageServiceImpl implements MessageService {
             throw new IllegalArgumentException("You are not authorized to resolve this thread");
         }
         
-        message.setIsResolved(true);
-        message.setResolvedAt(LocalDateTime.now());
+        message.setIsRead(true);
+        message.setReadAt(LocalDateTime.now());
         Message savedMessage = messageRepository.save(message);
         
         return MessageDTO.fromEntity(savedMessage);

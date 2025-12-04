@@ -70,12 +70,6 @@ public class Message {
     @Column(name = "sent_at", updatable = false)
     private LocalDateTime sentAt;
 
-    @Column(name = "is_resolved")
-    private Boolean isResolved = false;
-
-    @Column(name = "resolved_at")
-    private LocalDateTime resolvedAt;
-
     public Message() {
     }
 
@@ -164,19 +158,4 @@ public class Message {
         this.sentAt = sentAt;
     }
 
-    public Boolean getIsResolved() {
-        return isResolved;
-    }
-
-    public void setIsResolved(Boolean isResolved) {
-        this.isResolved = isResolved;
-    }
-
-    public LocalDateTime getResolvedAt() {
-        return resolvedAt;
-    }
-
-    public void setResolvedAt(LocalDateTime resolvedAt) {
-        this.resolvedAt = resolvedAt;
-    }
 }

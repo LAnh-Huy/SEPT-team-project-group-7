@@ -50,8 +50,6 @@ public class MessageDTO {
         dto.setIsRead(message.getIsRead());
         dto.setReadAt(message.getReadAt());
         dto.setSentAt(message.getSentAt());
-        dto.setIsResolved(message.getIsResolved());
-        dto.setResolvedAt(message.getResolvedAt());
         return dto;
     }
 
@@ -184,19 +182,4 @@ public class MessageDTO {
         this.sentAt = sentAt;
     }
 
-    public Boolean getIsResolved() {
-        return isResolved;
-    }
-
-    public void setIsResolved(Boolean isResolved) {
-        this.isResolved = isResolved;
-    }
-
-    public LocalDateTime getResolvedAt() {
-        return resolvedAt;
-    }
-
-    public void setResolvedAt(LocalDateTime resolvedAt) {
-        this.resolvedAt = resolvedAt;
-    }
 }
