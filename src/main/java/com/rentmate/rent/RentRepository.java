@@ -1,6 +1,7 @@
-package com.rentmate.repository;
+package com.rentmate.rent;
 
-import com.rentmate.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.rentmate.user.User;
 
 public interface RentRepository extends JpaRepository<User, Long> { }

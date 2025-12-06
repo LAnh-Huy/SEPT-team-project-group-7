@@ -1,7 +1,7 @@
-package com.rentmate.service;
+package com.rentmate.rent;
 
-import com.rentmate.model.User;
-import com.rentmate.repository.RentRepository;
+import com.rentmate.user.User;
+
 import org.springframework.stereotype.Service;
 import java.util.List;
 

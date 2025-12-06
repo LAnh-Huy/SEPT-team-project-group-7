@@ -1,4 +1,4 @@
-package com.rentmate.model;
+package com.rentmate.user;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
