@@ -1,5 +1,8 @@
 package com.rentmate.payment;
 
-public class PaymentService {
+import org.springframework.stereotype.Service;
+
+@Service
+public interface PaymentService {
     
 }
