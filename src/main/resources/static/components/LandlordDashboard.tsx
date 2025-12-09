@@ -1,0 +1,217 @@
+import { useState } from 'react';
+import { User } from '../App';
+import { Button } from './ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus } from 'lucide-react';
+import { PropertyListings } from './PropertyListings';
+import { PaymentHistory } from './PaymentHistory';
+import { MessagingCenter } from './MessagingCenter';
+import { DocumentViewer } from './DocumentViewer';
+import { mockPayments, mockProperties, mockMaintenanceRequests } from '../lib/mockData';
+
+interface LandlordDashboardProps {
+  user: User;
+  onLogout: () => void;
+}
+
+export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
+  const [activeTab, setActiveTab] = useState('overview');
+  
+  // Mock landlord's properties and data
+  const landlordProperties = mockProperties.filter(p => p.landlordId === 'l1');
+  const totalProperties = landlordProperties.length;
+  const availableProperties = landlordProperties.filter(p => p.available).length;
+  const monthlyRevenue = landlordProperties.reduce((sum, p) => sum + p.price, 0);
+  const pendingMaintenance = mockMaintenanceRequests.filter(r => r.status !== 'completed').length;
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
+                <Building2 className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h1 className="text-xl">RentMate</h1>
+                <p className="text-sm text-gray-600">Landlord Portal</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="text-sm text-gray-600">Welcome, {user.name}</span>
+              <Button variant="outline" size="sm" onClick={onLogout}>
+                <LogOut className="w-4 h-4 mr-2" />
+                Logout
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="grid w-full grid-cols-5 mb-8">
+            <TabsTrigger value="overview">
+              <Home className="w-4 h-4 mr-2" />
+              Overview
+            </TabsTrigger>
+            <TabsTrigger value="properties">
+              <Building2 className="w-4 h-4 mr-2" />
+              Properties
+            </TabsTrigger>
+            <TabsTrigger value="payments">
+              <DollarSign className="w-4 h-4 mr-2" />
+              Payments
+            </TabsTrigger>
+            <TabsTrigger value="messages">
+              <MessageSquare className="w-4 h-4 mr-2" />
+              Messages
+            </TabsTrigger>
+            <TabsTrigger value="documents">
+              <FileText className="w-4 h-4 mr-2" />
+              Documents
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Overview Tab */}
+          <TabsContent value="overview" className="space-y-6">
+            <div className="grid gap-6 md:grid-cols-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Total Properties</CardTitle>
+                  <CardDescription>Your portfolio</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-3xl">{totalProperties}</p>
+                  <p className="text-xs text-gray-600 mt-2">{availableProperties} available</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Monthly Revenue</CardTitle>
+                  <CardDescription>Expected income</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-3xl">${monthlyRevenue.toLocaleString()}</p>
+                  <p className="text-xs text-green-600 mt-2">↑ 5% from last month</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Occupancy Rate</CardTitle>
+                  <CardDescription>Current status</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-3xl">50%</p>
+                  <p className="text-xs text-gray-600 mt-2">{totalProperties - availableProperties} of {totalProperties} rented</p>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Pending Issues</CardTitle>
+                  <CardDescription>Maintenance requests</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-3xl">{pendingMaintenance}</p>
+                  <p className="text-xs text-orange-600 mt-2">Needs attention</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Properties Summary */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Your Properties</CardTitle>
+                  <CardDescription>Quick overview of your listings</CardDescription>
+                </div>
+                <Button onClick={() => setActiveTab('properties')}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  Add Property
+                </Button>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {landlordProperties.map((property) => (
+                    <div key={property.id} className="flex items-center gap-4 p-4 border rounded-lg hover:bg-gray-50">
+                      <img
+                        src={property.image}
+                        alt={property.title}
+                        className="w-20 h-20 object-cover rounded-lg"
+                      />
+                      <div className="flex-1">
+                        <h3 className="text-sm">{property.title}</h3>
+                        <p className="text-xs text-gray-600">{property.address}</p>
+                        <div className="flex items-center gap-4 mt-2">
+                          <span className="text-xs">${property.price}/mo</span>
+                          <span className={`text-xs px-2 py-1 rounded-full ${property.available ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}>
+                            {property.available ? 'Available' : 'Occupied'}
+                          </span>
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm">View Details</Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Recent Payments */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent Payments</CardTitle>
+                <CardDescription>Latest transactions</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {mockPayments.slice(0, 3).map((payment) => (
+                    <div key={payment.id} className="flex items-center justify-between p-3 border rounded-lg">
+                      <div>
+                        <p className="text-sm">${payment.amount}</p>
+                        <p className="text-xs text-gray-600">Due: {new Date(payment.dueDate).toLocaleDateString()}</p>
+                      </div>
+                      <span className={`text-xs px-3 py-1 rounded-full ${
+                        payment.status === 'paid' ? 'bg-green-100 text-green-700' : 
+                        payment.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 
+                        'bg-red-100 text-red-700'
+                      }`}>
+                        {payment.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Properties Tab */}
+          <TabsContent value="properties">
+            <PropertyListings properties={landlordProperties} userRole="landlord" />
+          </TabsContent>
+
+          {/* Payments Tab */}
+          <TabsContent value="payments">
+            <PaymentHistory payments={mockPayments} userRole="landlord" />
+          </TabsContent>
+
+          {/* Messages Tab */}
+          <TabsContent value="messages">
+            <MessagingCenter userId={user.id} userRole="landlord" />
+          </TabsContent>
+
+          {/* Documents Tab */}
+          <TabsContent value="documents">
+            <DocumentViewer userRole="landlord" />
+          </TabsContent>
+        </Tabs>
+      </main>
+    </div>
+  );
+}
