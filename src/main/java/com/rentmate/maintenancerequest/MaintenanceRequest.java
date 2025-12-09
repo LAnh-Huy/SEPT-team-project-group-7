@@ -8,6 +8,8 @@ import com.rentmate.user.User;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -28,6 +30,8 @@ public class MaintenanceRequest {
     private String title;
     private String description;
     private LocalDate creationDate;
+    @ManyToOne
+    @JoinColumn(name = "property_id")
     private Property property;
     private ProgressStatus progressStatus;
     private AttentionLevel attentionLevel;

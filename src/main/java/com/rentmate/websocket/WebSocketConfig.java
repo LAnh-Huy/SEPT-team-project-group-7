@@ -1,5 +1,6 @@
-package com.rentmate.websocket;
+/*package com.rentmate.websocket;
 
 public class WebSocketConfig {
     
 }
+*/
