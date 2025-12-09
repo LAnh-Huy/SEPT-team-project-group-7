@@ -21,7 +21,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class User implements UserDetails {
+public class User{
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -31,6 +31,7 @@ public class User implements UserDetails {
     @Pattern(regexp = "+\\")
     @NotNull(message = "email cannot be null")
     private String email;
+    
     private String password;
     public User(String username, String email){
         this.username = username;
@@ -44,9 +45,4 @@ public class User implements UserDetails {
     public void setUsername(String username) { this.username = username; }
     public void setEmail(String email) { this.email = email; }
 
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getAuthorities'");
-    }
 }
