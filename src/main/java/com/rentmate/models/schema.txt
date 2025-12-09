@@ -1,0 +1,343 @@
+===============================================================================
+RENTMATE - MySQL Database Structure
+Smart Rental Property Management System
+===============================================================================
+
+OVERVIEW:
+This database supports a property management system connecting landlords, 
+tenants, and property managers. It handles property listings, communications,
+payments, maintenance requests, and document management.
+
+===============================================================================
+TABLE 1: users
+===============================================================================
+Purpose: Store all user accounts (landlords, tenants, property managers)
+
+Columns:
+- user_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- email (VARCHAR(255), UNIQUE, NOT NULL)
+- password_hash (VARCHAR(255), NOT NULL)
+- first_name (VARCHAR(100), NOT NULL)
+- last_name (VARCHAR(100), NOT NULL)
+- phone_number (VARCHAR(20))
+- user_type (ENUM('LANDLORD', 'TENANT', 'PROPERTY_MANAGER'), NOT NULL)
+- profile_image_url (VARCHAR(500))
+- is_active (BOOLEAN, DEFAULT TRUE)
+- created_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+- updated_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (user_id)
+- UNIQUE INDEX idx_email (email)
+- INDEX idx_user_type (user_type)
+
+===============================================================================
+TABLE 2: properties
+===============================================================================
+Purpose: Store property listings information
+
+Columns:
+- property_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- landlord_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- property_name (VARCHAR(200), NOT NULL)
+- property_type (ENUM('APARTMENT', 'HOUSE', 'CONDO', 'STUDIO', 'TOWNHOUSE'), NOT NULL)
+- address_line1 (VARCHAR(255), NOT NULL)
+- address_line2 (VARCHAR(255))
+- city (VARCHAR(100), NOT NULL)
+- state_province (VARCHAR(100), NOT NULL)
+- postal_code (VARCHAR(20), NOT NULL)
+- country (VARCHAR(100), NOT NULL)
+- latitude (DECIMAL(10, 8))
+- longitude (DECIMAL(11, 8))
+- description (TEXT)
+- number_of_bedrooms (INT)
+- number_of_bathrooms (DECIMAL(3,1))
+- square_footage (DECIMAL(10,2))
+- monthly_rent (DECIMAL(10,2), NOT NULL)
+- security_deposit (DECIMAL(10,2))
+- availability_status (ENUM('AVAILABLE', 'RENTED', 'MAINTENANCE', 'UNAVAILABLE'), DEFAULT 'AVAILABLE')
+- available_from (DATE)
+- is_active (BOOLEAN, DEFAULT TRUE)
+- created_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+- updated_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (property_id)
+- FOREIGN KEY fk_landlord (landlord_id) REFERENCES users(user_id)
+- INDEX idx_availability (availability_status)
+- INDEX idx_location (city, state_province)
+- INDEX idx_rent_range (monthly_rent)
+
+===============================================================================
+TABLE 3: property_images
+===============================================================================
+Purpose: Store multiple images for each property
+
+Columns:
+- image_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- property_id (BIGINT, FOREIGN KEY -> properties.property_id, NOT NULL)
+- image_url (VARCHAR(500), NOT NULL)
+- image_description (VARCHAR(255))
+- display_order (INT, DEFAULT 0)
+- is_primary (BOOLEAN, DEFAULT FALSE)
+- uploaded_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (image_id)
+- FOREIGN KEY fk_property_images (property_id) REFERENCES properties(property_id) ON DELETE CASCADE
+- INDEX idx_property_images (property_id)
+
+===============================================================================
+TABLE 4: lease_agreements
+===============================================================================
+Purpose: Store lease/rental agreement information
+
+Columns:
+- lease_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- property_id (BIGINT, FOREIGN KEY -> properties.property_id, NOT NULL)
+- tenant_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- landlord_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- start_date (DATE, NOT NULL)
+- end_date (DATE, NOT NULL)
+- monthly_rent (DECIMAL(10,2), NOT NULL)
+- security_deposit (DECIMAL(10,2), NOT NULL)
+- payment_due_day (INT, NOT NULL) -- Day of month (1-31)
+- lease_status (ENUM('ACTIVE', 'EXPIRED', 'TERMINATED', 'PENDING'), DEFAULT 'PENDING')
+- terms_and_conditions (TEXT)
+- created_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+- updated_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (lease_id)
+- FOREIGN KEY fk_lease_property (property_id) REFERENCES properties(property_id)
+- FOREIGN KEY fk_lease_tenant (tenant_id) REFERENCES users(user_id)
+- FOREIGN KEY fk_lease_landlord (landlord_id) REFERENCES users(user_id)
+- INDEX idx_lease_status (lease_status)
+- INDEX idx_lease_dates (start_date, end_date)
+
+===============================================================================
+TABLE 5: payments
+===============================================================================
+Purpose: Track rent payments and transaction history
+
+Columns:
+- payment_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- lease_id (BIGINT, FOREIGN KEY -> lease_agreements.lease_id, NOT NULL)
+- tenant_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- landlord_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- payment_amount (DECIMAL(10,2), NOT NULL)
+- payment_date (DATE, NOT NULL)
+- payment_due_date (DATE, NOT NULL)
+- payment_method (ENUM('CASH', 'BANK_TRANSFER', 'CREDIT_CARD', 'CHECK', 'OTHER'))
+- payment_status (ENUM('PAID', 'PENDING', 'LATE', 'FAILED'), DEFAULT 'PENDING')
+- transaction_reference (VARCHAR(100))
+- notes (TEXT)
+- created_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+- updated_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (payment_id)
+- FOREIGN KEY fk_payment_lease (lease_id) REFERENCES lease_agreements(lease_id)
+- FOREIGN KEY fk_payment_tenant (tenant_id) REFERENCES users(user_id)
+- FOREIGN KEY fk_payment_landlord (landlord_id) REFERENCES users(user_id)
+- INDEX idx_payment_status (payment_status)
+- INDEX idx_payment_dates (payment_due_date, payment_date)
+
+===============================================================================
+TABLE 6: maintenance_requests
+===============================================================================
+Purpose: Track maintenance and repair requests
+
+Columns:
+- request_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- property_id (BIGINT, FOREIGN KEY -> properties.property_id, NOT NULL)
+- tenant_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- landlord_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- assigned_to (BIGINT, FOREIGN KEY -> users.user_id, NULL) -- Property manager or contractor
+- title (VARCHAR(255), NOT NULL)
+- description (TEXT, NOT NULL)
+- priority (ENUM('LOW', 'MEDIUM', 'HIGH', 'URGENT'), DEFAULT 'MEDIUM')
+- category (ENUM('PLUMBING', 'ELECTRICAL', 'HVAC', 'APPLIANCE', 'STRUCTURAL', 'OTHER'))
+- status (ENUM('SUBMITTED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'), DEFAULT 'SUBMITTED')
+- submitted_date (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+- started_date (TIMESTAMP, NULL)
+- completed_date (TIMESTAMP, NULL)
+- estimated_cost (DECIMAL(10,2))
+- actual_cost (DECIMAL(10,2))
+- notes (TEXT)
+- created_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+- updated_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (request_id)
+- FOREIGN KEY fk_maintenance_property (property_id) REFERENCES properties(property_id)
+- FOREIGN KEY fk_maintenance_tenant (tenant_id) REFERENCES users(user_id)
+- FOREIGN KEY fk_maintenance_landlord (landlord_id) REFERENCES users(user_id)
+- FOREIGN KEY fk_maintenance_assigned (assigned_to) REFERENCES users(user_id)
+- INDEX idx_maintenance_status (status)
+- INDEX idx_maintenance_priority (priority)
+
+===============================================================================
+TABLE 7: maintenance_images
+===============================================================================
+Purpose: Store images attached to maintenance requests
+
+Columns:
+- image_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- request_id (BIGINT, FOREIGN KEY -> maintenance_requests.request_id, NOT NULL)
+- image_url (VARCHAR(500), NOT NULL)
+- image_description (VARCHAR(255))
+- uploaded_by (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- uploaded_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (image_id)
+- FOREIGN KEY fk_maintenance_image_request (request_id) REFERENCES maintenance_requests(request_id) ON DELETE CASCADE
+- FOREIGN KEY fk_maintenance_image_user (uploaded_by) REFERENCES users(user_id)
+- INDEX idx_request_images (request_id)
+
+===============================================================================
+TABLE 8: messages
+===============================================================================
+Purpose: Store in-app messages between users
+
+Columns:
+- message_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- sender_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- receiver_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- property_id (BIGINT, FOREIGN KEY -> properties.property_id, NULL) -- Optional context
+- subject (VARCHAR(255), NOT NULL)
+- message_body (TEXT, NOT NULL)
+- is_read (BOOLEAN, DEFAULT FALSE)
+- read_at (TIMESTAMP, NULL)
+- sent_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (message_id)
+- FOREIGN KEY fk_message_sender (sender_id) REFERENCES users(user_id)
+- FOREIGN KEY fk_message_receiver (receiver_id) REFERENCES users(user_id)
+- FOREIGN KEY fk_message_property (property_id) REFERENCES properties(property_id)
+- INDEX idx_message_receiver (receiver_id, is_read)
+- INDEX idx_message_conversation (sender_id, receiver_id)
+
+===============================================================================
+TABLE 9: documents
+===============================================================================
+Purpose: Store rental documents (lease agreements, invoices, etc.)
+
+Columns:
+- document_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- lease_id (BIGINT, FOREIGN KEY -> lease_agreements.lease_id, NULL)
+- property_id (BIGINT, FOREIGN KEY -> properties.property_id, NULL)
+- uploaded_by (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- document_name (VARCHAR(255), NOT NULL)
+- document_type (ENUM('LEASE_AGREEMENT', 'INVOICE', 'RECEIPT', 'INSPECTION_REPORT', 'OTHER'), NOT NULL)
+- document_url (VARCHAR(500), NOT NULL)
+- file_size (BIGINT) -- in bytes
+- mime_type (VARCHAR(100))
+- description (TEXT)
+- uploaded_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (document_id)
+- FOREIGN KEY fk_document_lease (lease_id) REFERENCES lease_agreements(lease_id)
+- FOREIGN KEY fk_document_property (property_id) REFERENCES properties(property_id)
+- FOREIGN KEY fk_document_uploader (uploaded_by) REFERENCES users(user_id)
+- INDEX idx_document_type (document_type)
+- INDEX idx_document_lease (lease_id)
+
+===============================================================================
+TABLE 10: property_amenities
+===============================================================================
+Purpose: Store amenities/features for properties
+
+Columns:
+- amenity_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- property_id (BIGINT, FOREIGN KEY -> properties.property_id, NOT NULL)
+- amenity_name (VARCHAR(100), NOT NULL)
+- amenity_category (ENUM('UTILITY', 'APPLIANCE', 'FACILITY', 'OUTDOOR', 'OTHER'))
+
+Indexes:
+- PRIMARY KEY (amenity_id)
+- FOREIGN KEY fk_amenity_property (property_id) REFERENCES properties(property_id) ON DELETE CASCADE
+- INDEX idx_property_amenities (property_id)
+
+===============================================================================
+TABLE 11: notifications
+===============================================================================
+Purpose: Store system notifications for users
+
+Columns:
+- notification_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- user_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- notification_type (ENUM('PAYMENT_DUE', 'PAYMENT_RECEIVED', 'MAINTENANCE_UPDATE', 'MESSAGE', 'LEASE_EXPIRING', 'OTHER'))
+- title (VARCHAR(255), NOT NULL)
+- message (TEXT, NOT NULL)
+- related_id (BIGINT) -- ID of related entity (payment_id, request_id, etc.)
+- is_read (BOOLEAN, DEFAULT FALSE)
+- read_at (TIMESTAMP, NULL)
+- created_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (notification_id)
+- FOREIGN KEY fk_notification_user (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+- INDEX idx_user_notifications (user_id, is_read)
+- INDEX idx_notification_type (notification_type)
+
+===============================================================================
+TABLE 12: favorites
+===============================================================================
+Purpose: Store user's favorite/saved properties
+
+Columns:
+- favorite_id (BIGINT, PRIMARY KEY, AUTO_INCREMENT)
+- user_id (BIGINT, FOREIGN KEY -> users.user_id, NOT NULL)
+- property_id (BIGINT, FOREIGN KEY -> properties.property_id, NOT NULL)
+- created_at (TIMESTAMP, DEFAULT CURRENT_TIMESTAMP)
+
+Indexes:
+- PRIMARY KEY (favorite_id)
+- FOREIGN KEY fk_favorite_user (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+- FOREIGN KEY fk_favorite_property (property_id) REFERENCES properties(property_id) ON DELETE CASCADE
+- UNIQUE INDEX idx_user_property_favorite (user_id, property_id)
+
+===============================================================================
+RELATIONSHIPS SUMMARY:
+===============================================================================
+
+1. users (1) -> (N) properties [landlord_id]
+2. properties (1) -> (N) property_images
+3. properties (1) -> (N) property_amenities
+4. properties (1) -> (N) lease_agreements
+5. lease_agreements (1) -> (N) payments
+6. lease_agreements (1) -> (N) documents
+7. properties (1) -> (N) maintenance_requests
+8. maintenance_requests (1) -> (N) maintenance_images
+9. users (1) -> (N) messages [sender/receiver]
+10. users (1) -> (N) notifications
+11. users (1) -> (N) favorites
+12. properties (1) -> (N) favorites
+
+===============================================================================
+ADDITIONAL NOTES:
+===============================================================================
+
+1. All tables use InnoDB engine for transaction support and foreign key constraints
+2. All timestamps use UTC timezone
+3. Soft deletes can be implemented using is_active flags where applicable
+4. Consider implementing audit tables for tracking changes to critical data
+5. Regular backups should be scheduled for data protection
+6. Indexes are suggested for optimal query performance based on expected usage patterns
+
+===============================================================================
+FUTURE ENHANCEMENTS (High Performing Features):
+===============================================================================
+
+- Add table for property viewing schedules
+- Add table for automated reminders/scheduled tasks
+- Add table for user reviews/ratings
+- Add table for property comparison history
+- Add geospatial indexes for map-based searches
+- Add full-text search indexes for property descriptions
+
+===============================================================================
