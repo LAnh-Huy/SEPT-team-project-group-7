@@ -1,37 +1,25 @@
 package com.rentmate.user;
 
 import java.util.List;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
 
 public class UserServiceImpl implements UserService{
-
+    @Autowired
+    private UserRepository userRepository;
     @Override
-    public UserDto save(User entity) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'save'");
+    public Optional<User> findByEmail(String email) {
+        return userRepository.findByEmail(email);
     }
 
     @Override
-    public List<UserDto> getAll() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getAll'");
+    public Optional<User> findByUserName(String username) {
+        return userRepository.findByUsername(username);
     }
 
     @Override
-    public UserDto getById(Long id) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getById'");
+    public User save(User user){
+        return userRepository.save(user);
     }
-
-    @Override
-    public UserDto update(Long id, User entityDetails) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'update'");
-    }
-
-    @Override
-    public UserDto delete(Long id) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'delete'");
-    }
-    
 }

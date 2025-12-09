@@ -9,7 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping(value = "/user")
-class UserController {
+public class UserController {
     @Autowired
     private UserService userService;
 }

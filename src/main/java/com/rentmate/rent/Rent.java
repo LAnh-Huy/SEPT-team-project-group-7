@@ -37,5 +37,15 @@ public class Rent {
     private User tenant;
     @OneToOne
     private User landlord;
+    public Rent(int price, Property property, LocalDate dueDate, LocalDateTime timePaid, int amountPaid, User tenant,
+            User landlord) {
+        this.price = price;
+        this.property = property;
+        this.dueDate = dueDate;
+        this.timePaid = timePaid;
+        this.amountPaid = amountPaid;
+        this.tenant = tenant;
+        this.landlord = landlord;
+    }
 
 }

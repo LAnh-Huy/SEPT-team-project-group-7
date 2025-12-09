@@ -38,4 +38,18 @@ public class MaintenanceRequest {
     private User propertyManager;
     @OneToOne
     private User landlord;
+    public MaintenanceRequest(Long id, String title, String description, LocalDate creationDate, Property property,
+            ProgressStatus progressStatus, AttentionLevel attentionLevel, User tenant, User propertyManager,
+            User landlord) {
+        Id = id;
+        this.title = title;
+        this.description = description;
+        this.creationDate = creationDate;
+        this.property = property;
+        this.progressStatus = progressStatus;
+        this.attentionLevel = attentionLevel;
+        this.tenant = tenant;
+        this.propertyManager = propertyManager;
+        this.landlord = landlord;
+    }
 }
