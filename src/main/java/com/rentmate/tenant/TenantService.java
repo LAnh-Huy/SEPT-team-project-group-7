@@ -1,8 +1,10 @@
 package com.rentmate.tenant;
 
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 
-@Service
+
 public interface TenantService {
     
 }

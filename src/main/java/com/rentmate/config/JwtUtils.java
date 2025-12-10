@@ -1,4 +1,4 @@
-/* 
+/*
 package com.rentmate.config;
 
 import java.nio.charset.StandardCharsets;

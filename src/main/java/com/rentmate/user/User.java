@@ -104,7 +104,7 @@ public class User implements UserDetails{
     }
 
     public String getEmail() {
-        return email;
+        return this.email;
     }
 
     public void setEmail(String email) {
@@ -112,7 +112,7 @@ public class User implements UserDetails{
     }
 
     public String getPasswordHash() {
-        return passwordHash;
+        return this.passwordHash;
     }
 
     public void setPasswordHash(String passwordHash) {
@@ -120,7 +120,7 @@ public class User implements UserDetails{
     }
 
     public String getFirstName() {
-        return firstName;
+        return this.firstName;
     }
 
     public void setFirstName(String firstName) {
@@ -128,7 +128,7 @@ public class User implements UserDetails{
     }
 
     public String getLastName() {
-        return lastName;
+        return this.lastName;
     }
 
     public void setLastName(String lastName) {
@@ -136,7 +136,7 @@ public class User implements UserDetails{
     }
 
     public String getPhoneNumber() {
-        return phoneNumber;
+        return this.phoneNumber;
     }
 
     public void setPhoneNumber(String phoneNumber) {
@@ -144,7 +144,7 @@ public class User implements UserDetails{
     }
 
     public UserType getUserType() {
-        return userType;
+        return this.userType;
     }
 
     public void setUserType(UserType userType) {
@@ -152,7 +152,7 @@ public class User implements UserDetails{
     }
 
     public String getProfileImageUrl() {
-        return profileImageUrl;
+        return this.profileImageUrl;
     }
 
     public void setProfileImageUrl(String profileImageUrl) {
@@ -160,7 +160,7 @@ public class User implements UserDetails{
     }
 
     public Boolean getIsActive() {
-        return isActive;
+        return this.isActive;
     }
 
     public void setIsActive(Boolean isActive) {
@@ -168,7 +168,7 @@ public class User implements UserDetails{
     }
 
     public LocalDateTime getCreatedAt() {
-        return createdAt;
+        return this.createdAt;
     }
 
     public void setCreatedAt(LocalDateTime createdAt) {
@@ -176,7 +176,7 @@ public class User implements UserDetails{
     }
 
     public LocalDateTime getUpdatedAt() {
-        return updatedAt;
+        return this.updatedAt;
     }
 
     public void setUpdatedAt(LocalDateTime updatedAt) {

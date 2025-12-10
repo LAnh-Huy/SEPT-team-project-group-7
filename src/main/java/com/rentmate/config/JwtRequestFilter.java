@@ -1,5 +1,4 @@
-/* 
-package com.rentmate.config;
+/*package com.rentmate.config;
 
 import java.io.IOException;
 import java.util.Arrays;
