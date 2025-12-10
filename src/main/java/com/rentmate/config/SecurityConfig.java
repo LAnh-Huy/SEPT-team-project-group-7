@@ -1,4 +1,4 @@
-package com.rentmate.config;
+/*package com.rentmate.config;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -31,9 +31,9 @@ public class SecurityConfig {
         http.csrf(AbstractHttpConfigurer::disable) //Disable csrf protectition
                 .authorizeHttpRequests((auth) -> auth
                 .requestMatchers("/auth/**").permitAll()
-                .requestMatchers("/tenant/**").hasAnyAuthority()
-                .requestMatchers("/landlord/**").hasAnyAuthority()
-                .requestMatchers("/propertymanager/**").hasAnyAuthority()
+                .requestMatchers("/tenant/**").hasAnyAuthority("TENANT")
+                .requestMatchers("/landlord/**").hasAnyAuthority("LANDLORD")
+                .requestMatchers("/propertymanager/**").hasAnyAuthority("PROPERTY_MANAGER")
                 .anyRequest().authenticated())
                 .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
             return http.build();
@@ -56,3 +56,4 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 }
+*/
