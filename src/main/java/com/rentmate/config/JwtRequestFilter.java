@@ -1,3 +1,4 @@
+/* 
 package com.rentmate.config;
 
 import java.io.IOException;
@@ -49,8 +50,6 @@ public class JwtRequestFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
          FilterChain filterChain) throws ServletException, IOException {
-        // TODO Auto-generated method stub
-        //throw new UnsupportedOperationException("Unimplemented method 'doFilterInternal'");
         try {
             String email, jwt;
 
@@ -91,3 +90,4 @@ public class JwtRequestFilter extends OncePerRequestFilter {
         return excludedEndpoints.stream().anyMatch(p -> AntPathMatcher.match(p,uri));
     }
 }
+*/
