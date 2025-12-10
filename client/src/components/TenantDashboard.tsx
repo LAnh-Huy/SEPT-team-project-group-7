@@ -11,6 +11,9 @@ import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
 import { mockPayments, mockMaintenanceRequests, mockProperties } from '../lib/mockData';
 
+// Logo import - file at src/styles/RentMateLogo.png
+import RentMateLogo from '../styles/RentMateLogo.png';
+
 interface TenantDashboardProps {
   user: User;
   onLogout: () => void;
@@ -18,45 +21,54 @@ interface TenantDashboardProps {
 
 export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
-  
-  // Mock tenant's current property
+
   const currentProperty = mockProperties[0];
   const tenantPayments = mockPayments;
   const tenantRequests = mockMaintenanceRequests.filter(r => r.tenantId === 't1');
-  
+
   const nextPayment = tenantPayments.find(p => p.status === 'pending');
   const pendingRequests = tenantRequests.filter(r => r.status !== 'completed').length;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen" style={{ backgroundColor: '#F9F8F6' }}>
       {/* Header */}
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                <Home className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl">RentMate</h1>
-                <p className="text-sm text-gray-600">Tenant Portal</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-600">Welcome, {user.name}</span>
-              <Button variant="outline" size="sm" onClick={onLogout}>
-                <LogOut className="w-4 h-4 mr-2" />
-                Logout
-              </Button>
-            </div>
+      <header
+        className="border-b border-gray-300 flex items-center"
+        style={{ backgroundColor: '#D9CFC7', height: '70px' }}
+      >
+        <div className="w-full px-6 flex items-center justify-between">
+
+          {/* Left side: RentMate logo, clickable */}
+          <a href="/tenant/home">
+            <img
+              src={RentMateLogo}
+              alt="RentMate Logo"
+              className="w-auto object-contain hover:opacity-80 transition"
+              style={{ maxHeight: '85px' }}
+            />
+          </a>
+
+          {/* Right side: Welcome + Logout */}
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-gray-600">Welcome, {user.name}</span>
+            <Button variant="outline" size="sm" onClick={onLogout}>
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
           </div>
+
         </div>
       </header>
+
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-6 mb-8">
+
+          <TabsList
+            className="grid w-full grid-cols-6 mb-8 rounded-lg shadow-sm"
+            style={{ backgroundColor: '#EDE9E5' }}
+          >
             <TabsTrigger value="overview">
               <Home className="w-4 h-4 mr-2" />
               Overview
@@ -86,7 +98,9 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
           {/* Overview Tab */}
           <TabsContent value="overview" className="space-y-6">
             <div className="grid gap-6 md:grid-cols-3">
-              <Card>
+
+              {/* Current Property */}
+              <Card className="shadow-md rounded-xl" style={{ backgroundColor: '#FFFFFF' }}>
                 <CardHeader>
                   <CardTitle>Current Property</CardTitle>
                   <CardDescription>Your rental information</CardDescription>
@@ -94,11 +108,15 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                 <CardContent>
                   <p className="text-sm">{currentProperty.title}</p>
                   <p className="text-xs text-gray-600 mt-1">{currentProperty.address}</p>
-                  <p className="text-2xl mt-4">${currentProperty.price}<span className="text-sm text-gray-600">/month</span></p>
+                  <p className="text-2xl mt-4">
+                    ${currentProperty.price}
+                    <span className="text-sm text-gray-600">/month</span>
+                  </p>
                 </CardContent>
               </Card>
 
-              <Card>
+              {/* Next Payment */}
+              <Card className="shadow-md rounded-xl" style={{ backgroundColor: '#FFFFFF' }}>
                 <CardHeader>
                   <CardTitle>Next Payment</CardTitle>
                   <CardDescription>Upcoming rent due</CardDescription>
@@ -107,7 +125,9 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                   {nextPayment ? (
                     <>
                       <p className="text-2xl">${nextPayment.amount}</p>
-                      <p className="text-sm text-gray-600 mt-2">Due: {new Date(nextPayment.dueDate).toLocaleDateString()}</p>
+                      <p className="text-sm text-gray-600 mt-2">
+                        Due: {new Date(nextPayment.dueDate).toLocaleDateString()}
+                      </p>
                       <Button className="mt-4 w-full" size="sm">
                         Pay Now
                       </Button>
@@ -118,7 +138,8 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                 </CardContent>
               </Card>
 
-              <Card>
+              {/* Maintenance Requests */}
+              <Card className="shadow-md rounded-xl" style={{ backgroundColor: '#FFFFFF' }}>
                 <CardHeader>
                   <CardTitle>Maintenance Requests</CardTitle>
                   <CardDescription>Open requests</CardDescription>
@@ -126,20 +147,27 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                 <CardContent>
                   <p className="text-2xl">{pendingRequests}</p>
                   <p className="text-sm text-gray-600 mt-2">Active requests</p>
-                  <Button className="mt-4 w-full" variant="outline" size="sm" onClick={() => setActiveTab('maintenance')}>
+                  <Button
+                    className="mt-4 w-full"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveTab('maintenance')}
+                  >
                     View All
                   </Button>
                 </CardContent>
               </Card>
+
             </div>
 
             {/* Recent Activity */}
-            <Card>
+            <Card className="shadow-md rounded-xl" style={{ backgroundColor: '#FFFFFF' }}>
               <CardHeader>
                 <CardTitle>Recent Activity</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
+
                   <div className="flex items-start gap-3 pb-3 border-b">
                     <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
                       <CreditCard className="w-4 h-4 text-green-600" />
@@ -150,6 +178,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                       <p className="text-xs text-gray-500 mt-1">Nov 28, 2025</p>
                     </div>
                   </div>
+
                   <div className="flex items-start gap-3 pb-3 border-b">
                     <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
                       <Wrench className="w-4 h-4 text-blue-600" />
@@ -160,6 +189,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                       <p className="text-xs text-gray-500 mt-1">Nov 19, 2025</p>
                     </div>
                   </div>
+
                   <div className="flex items-start gap-3">
                     <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
                       <MessageSquare className="w-4 h-4 text-purple-600" />
@@ -170,35 +200,30 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                       <p className="text-xs text-gray-500 mt-1">Nov 20, 2025</p>
                     </div>
                   </div>
+
                 </div>
               </CardContent>
             </Card>
+
           </TabsContent>
 
-          {/* Search Tab */}
+          {/* Other Tabs */}
           <TabsContent value="search">
             <PropertySearch />
           </TabsContent>
-
-          {/* Payments Tab */}
           <TabsContent value="payments">
             <PaymentHistory payments={tenantPayments} userRole="tenant" />
           </TabsContent>
-
-          {/* Maintenance Tab */}
           <TabsContent value="maintenance">
             <MaintenanceRequestForm requests={tenantRequests} userRole="tenant" />
           </TabsContent>
-
-          {/* Messages Tab */}
           <TabsContent value="messages">
             <MessagingCenter userId={user.id} userRole="tenant" />
           </TabsContent>
-
-          {/* Documents Tab */}
           <TabsContent value="documents">
             <DocumentViewer userRole="tenant" />
           </TabsContent>
+
         </Tabs>
       </main>
     </div>
