@@ -1,0 +1,21 @@
+After trying GitHub Action and GitHub Webhook but failed due to permission restriction, we have to use a more "DIY" way for automate build: timer.
+
+When the server boots, systemd starts git-autopull.timer. This timer does not run any code by itself. Its only job is to tell systemd when to run a service.
+
+The timer is configured with OnBootSec=5min, which means the first run happens 5 minutes after the server starts. It also has OnUnitActiveSec=5min, which means 5 minutes after the last successful run, it will trigger again. This creates a continuous loop that runs every 5 minutes.
+
+Each time the timer triggers, it starts git-autopull.service.
+
+The service runs a script once and then exits. When triggered, systemd executes the script git-autopull.sh.
+
+Inside that script, Git checks the remote main branch for changes. If there are new commits, it pulls them. If there are no changes, nothing happens and the script exits quietly. After the script finishes, the service stops.
+
+Systemd then waits another 5 minutes and repeats the process.
+
+This means:
+
+- No process stays running in the background
+- No GitHub Actions or webhooks are required
+- The check happens exactly every 5 minutes, reliably
+
+If the server restarts, the timer automatically resumes and continues the same 5-minute cycle without any manual action.
