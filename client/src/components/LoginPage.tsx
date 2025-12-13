@@ -5,7 +5,7 @@ import { Label } from './ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Home } from 'lucide-react';
-import { User, UserRole } from '../App';
+import { User,UserRole } from '../constants/user';
 
 interface LoginPageProps {
   onLogin: (user: User) => void;
@@ -70,7 +70,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
             <div className="space-y-2">
               <Label htmlFor="role">Login As</Label>
-              <Select value={selectedRole || ''} onValueChange={(value) => setSelectedRole(value as UserRole)}>
+              <Select value={selectedRole || ''} onValueChange={(value: string) => setSelectedRole(value as UserRole)}>
                 <SelectTrigger id="role">
                   <SelectValue placeholder="Select your role" />
                 </SelectTrigger>

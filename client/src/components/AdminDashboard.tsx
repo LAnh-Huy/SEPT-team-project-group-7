@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { User } from '../App';
+import { User } from '../constants/user';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
