@@ -81,8 +81,10 @@ backup_*.sql
 # Environment variables
 .env
 
+# ignore node modules and package lock at all locations
 node_modules/
 **/node_modules/
+
 
 package-lock.json
 **/package-lock.json
