@@ -11,6 +11,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.DiscriminatorColumn;
+import jakarta.persistence.DiscriminatorType;
+import jakarta.persistence.DiscriminatorValue;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -23,9 +26,30 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+/**
+ * =============================================================================
+ * USER ENTITY - Base class for all user types
+ * =============================================================================
+ * 
+ * INHERITANCE STRATEGY: SINGLE_TABLE
+ * All user types (Landlord, Tenant, PropertyManager) are stored in ONE table.
+ * The 'user_type' column acts as the discriminator.
+ * 
+ * DATABASE TABLE: users
+ * ┌─────────────────────────────────────────────────────────────────────────┐
+ * │  user_id | email | password_hash | first_name | ... | user_type        │
+ * │  1       | a@b.c | $2a$...       | John       | ... | LANDLORD         │
+ * │  2       | d@e.f | $2a$...       | Jane       | ... | TENANT           │
+ * │  3       | g@h.i | $2a$...       | Bob        | ... | PROPERTY_MANAGER │
+ * └─────────────────────────────────────────────────────────────────────────┘
+ * 
+ * =============================================================================
+ */
 @Entity
 @Table(name = "users")
-@Inheritance(strategy = InheritanceType.JOINED)
+@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
+@DiscriminatorColumn(name = "user_type", discriminatorType = DiscriminatorType.STRING)
+@DiscriminatorValue("USER")
 public class User implements UserDetails{
 
     @Id
@@ -49,7 +73,7 @@ public class User implements UserDetails{
     private String phoneNumber;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "user_type", nullable = false)
+    @Column(name = "user_type", nullable = false, insertable = false, updatable = false)
     private UserType userType;
 
     @Column(name = "profile_image_url", length = 500)
@@ -63,6 +87,12 @@ public class User implements UserDetails{
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    /**
+     * No-argument constructor required for JPA and subclass inheritance
+     */
+    public User() {
+    }
 
     public User(String email2, String passwordHash2, String firstName2, String lastName2, String email3, String phoneNumber2, UserType userType2, String profileImageUrl2, LocalDateTime createdAt2, LocalDateTime updatedAt2) {
     }
