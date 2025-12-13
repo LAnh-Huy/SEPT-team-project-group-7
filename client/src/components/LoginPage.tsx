@@ -70,8 +70,22 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
+  
+  // UI state
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Check backend availability on component mount
+  useEffect(() => {
+    const checkBackend = async () => {
+      const available = await isBackendAvailable();
+      setBackendStatus(available ? 'online' : 'offline');
+    };
+    checkBackend();
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     // Validate form inputs
