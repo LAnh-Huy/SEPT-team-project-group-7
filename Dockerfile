@@ -7,5 +7,4 @@ COPY src ./src
 FROM eclipse-temurin:21-jdk-alpine AS production
 WORKDIR /app
 COPY --from=dev /app/target/*.jar app.jar
-EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
