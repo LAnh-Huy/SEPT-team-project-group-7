@@ -100,7 +100,7 @@ export function PropertyListings({ properties, userRole }: PropertyListingsProps
                     </div>
                     <div className="grid gap-2">
                       <Label htmlFor="type">Property Type</Label>
-                      <Select value={newProperty.type} onValueChange={(value) => setNewProperty({ ...newProperty, type: value })}>
+                      <Select value={newProperty.type} onValueChange={(value: any) => setNewProperty({ ...newProperty, type: value })}>
                         <SelectTrigger id="type">
                           <SelectValue />
                         </SelectTrigger>

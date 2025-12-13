@@ -4,7 +4,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Home } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Home, Loader2 } from 'lucide-react';
 import { User, UserRole } from '../constants/user';
 // ============================================================================
 // FRONTEND → BACKEND CONNECTION
@@ -69,35 +69,9 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   // Form state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<UserRole>(null);
-  
-  // UI state
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
 
-  /**
-   * Check backend connectivity on component mount.
-   * Shows a status indicator to help with debugging.
-   */
-  useEffect(() => {
-    const checkBackend = async () => {
-      try {
-        const available = await isBackendAvailable();
-        setBackendStatus(available ? 'online' : 'offline');
-      } catch {
-        setBackendStatus('offline');
-      }
-    };
-    checkBackend();
-  }, []);
-
-  /**
-   * Handle form submission.
-   * Attempts to authenticate with the backend API.
-   * Falls back to mock login if backend is unavailable.
-   */
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
     // Validate form inputs

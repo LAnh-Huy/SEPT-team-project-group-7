@@ -148,7 +148,7 @@ export function MaintenanceRequestForm({ requests, userRole }: MaintenanceReques
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="priority">Priority</Label>
-                    <Select value={newRequest.priority} onValueChange={(value) => setNewRequest({ ...newRequest, priority: value })}>
+                    <Select value={newRequest.priority} onValueChange={(value: any) => setNewRequest({ ...newRequest, priority: value })}>
                       <SelectTrigger id="priority">
                         <SelectValue />
                       </SelectTrigger>
