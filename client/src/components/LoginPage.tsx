@@ -61,6 +61,8 @@ import { api, isBackendAvailable } from '../lib/api';
  * @author RentMate Team
  */
 
+type BackendStatus = 'checking' | 'online' | 'offline';
+
 interface LoginPageProps {
   onLogin: (user: User) => void;
 }
@@ -70,10 +72,35 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
+  const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking');
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  useEffect(() => {
+      let mounted = true;
 
-  const handleSubmit = (e: React.FormEvent) => {
+      async function checkBackend() {
+        try {
+          const available = await isBackendAvailable();
+          if (mounted) {
+            setBackendStatus(available ? 'online' : 'offline');
+          }
+        } catch {
+          if (mounted) {
+            setBackendStatus('offline');
+          }
+        }
+      }
+
+      checkBackend();
+
+      return () => {
+        mounted = false;
+      };
+    }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Validate form inputs
     if (!email || !password || !selectedRole) {
       setError('Please fill in all fields');
@@ -103,7 +130,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     } catch (err) {
       // Handle connection errors
       console.warn('Backend login failed, using mock login:', err);
-      
+
       // Fallback to mock login for development when backend is unavailable
       if (backendStatus === 'offline') {
         // Mock login - allows frontend development without backend
@@ -120,6 +147,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     } finally {
       setIsLoading(false);
     }
+    
+
   };
 
   return (
@@ -133,7 +162,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
           <CardDescription>
             Smart Rental Property Management System
           </CardDescription>
-          
+
           {/* Backend Status Indicator */}
           <div className="flex items-center justify-center gap-2 text-sm">
             {backendStatus === 'checking' && (
@@ -165,7 +194,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 <span className="text-sm text-red-600">{error}</span>
               </div>
             )}
-            
+
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input
@@ -178,7 +207,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 required
               />
             </div>
-            
+
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input
@@ -194,7 +223,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
             <div className="space-y-2">
               <Label htmlFor="role">Login As</Label>
-              <Select value={selectedRole || ''} onValueChange={(value:string) => setSelectedRole(value as UserRole)}>
+              <Select value={selectedRole || ''} onValueChange={(value: string) => setSelectedRole(value as UserRole)}>
                 <SelectTrigger id="role">
                   <SelectValue placeholder="Select your role" />
                 </SelectTrigger>
