@@ -14,29 +14,19 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 
-
-
 @RestController
 public class TenantController {
 
-   
     @Autowired
     private TenantService tenantService;
 
-    @Autowired
-    private TenantServiceImpl tenantServiceImpl;
-
-    TenantController(TenantServiceImpl tenantServiceImpl) {
-        this.tenantServiceImpl = tenantServiceImpl;
-    }
-
     @PostMapping
     public ResponseEntity<Tenant> createUser(@RequestBody @Valid Tenant tenant){
-        return ResponseEntity.ok(tenantServiceImpl.save(tenant));
+        return ResponseEntity.ok(tenantService.save(tenant));
     }
     @GetMapping
     public ResponseEntity<List<Tenant>> getAllTenants(){
-        return ResponseEntity.ok(tenantServiceImpl.getAllTenants());
+        return ResponseEntity.ok(tenantService.getAllTenants());
     }
     /* 
     @PutMapping("/profile")

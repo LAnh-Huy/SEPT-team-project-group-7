@@ -6,14 +6,11 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import com.rentmate.services.CrudServiceInterface;
 import com.rentmate.user.userdto.UserProfileRequestDto;
 import com.rentmate.user.userdto.UserProfileResponseDto;
 
 @Service
 public interface UserService{
-
-    //UserProfileResponseDto updateCurrentUserProfile(UserProfileRequestDto request);
 
     Optional<User> findByEmail(String email);
 
@@ -24,4 +21,8 @@ public interface UserService{
     List<User> getAllUsers();
 
     UserProfileResponseDto getCurrentUserProfile();
+
+    UserProfileResponseDto updateCurrentUserProfileImage(MultipartFile file);
+
+    UserProfileResponseDto updateCurrentUserProfile(UserProfileRequestDto request);
 }

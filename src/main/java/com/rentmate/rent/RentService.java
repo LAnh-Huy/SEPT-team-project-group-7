@@ -1,5 +1,6 @@
 package com.rentmate.rent;
 
+import com.rentmate.rent.dto.RentDto;
 import com.rentmate.services.CrudServiceInterface;
 import com.rentmate.user.User;
 
