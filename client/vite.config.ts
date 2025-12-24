@@ -96,6 +96,8 @@
      * ========================
      * port: 3000 - The frontend runs here
      * open: true - Automatically opens browser when dev server starts
+     * host: 0.0.0.0 - Listen on all network interfaces
+     * allowedHosts: Allow both localhost and rentmate.click domain
      * 
      * IMPORTANT: The backend (Spring Boot) must be running on port 8080
      * for API calls to work. See api.ts for the API client configuration.
@@ -104,5 +106,11 @@
       host: '0.0.0.0',
       port: 3000,  // Frontend port - must match CORS config in TempCorsConfig.java
       open: true,
+      allowedHosts: [
+        'localhost',
+        '127.0.0.1',
+        'rentmate.click',
+        '.rentmate.click', // Allow all subdomains
+      ],
     },
   });

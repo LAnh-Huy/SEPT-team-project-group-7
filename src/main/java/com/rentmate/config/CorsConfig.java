@@ -42,7 +42,11 @@ public class CorsConfig {
                                 "http://localhost:3000", // Main development server (Vite)
                                 "http://127.0.0.1:3000", // Alternative localhost address
                                 "http://0.0.0.0:3000", // All network interfaces
-                                "http://3.104.89.222:3000" // Production server IP
+                                "http://3.104.89.222:3000", // Production server IP
+                                "http://rentmate.click", // Custom domain
+                                "https://rentmate.click", // Custom domain (HTTPS)
+                                "http://rentmate.click:3000", // Custom domain with port
+                                "https://rentmate.click:3000" // Custom domain with port (HTTPS)
                         )
                         // HTTP methods the frontend is allowed to use.
                         // GET = fetch data, POST = create new data, PUT = update existing data,
