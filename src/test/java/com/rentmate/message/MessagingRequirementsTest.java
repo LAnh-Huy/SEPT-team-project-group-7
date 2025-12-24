@@ -1,12 +1,19 @@
 package com.rentmate.message;
 
-import com.rentmate.landlord.Landlord;
-import com.rentmate.tenant.Tenant;
-import com.rentmate.user.User;
-import com.rentmate.user.User.UserType;
-import com.rentmate.user.UserRepository;
-import com.rentmate.property.Property;
-import com.rentmate.property.PropertyRepository;
+import com.rentmate.models.Landlord;
+import com.rentmate.models.Tenant;
+import com.rentmate.models.User;
+import com.rentmate.models.User.UserType;
+import com.rentmate.repositories.UserRepository;
+import com.rentmate.models.Property;
+import com.rentmate.models.Message;
+import com.rentmate.repositories.PropertyRepository;
+import com.rentmate.repositories.MessageRepository;
+import com.rentmate.dto.message.MessageDTO;
+import com.rentmate.dto.message.ConversationDTO;
+import com.rentmate.dto.message.SendMessageRequest;
+import com.rentmate.services.MessageService;
+import com.rentmate.services.impl.MessageServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -30,35 +37,30 @@ import static org.mockito.Mockito.*;
  * =============================================================================
  * MESSAGING REQUIREMENTS TEST SUITE
  * =============================================================================
- * 
+ *
  * Comprehensive JUnit tests covering all 14 messaging requirements:
- * 
- * REAL-TIME MESSAGING (2 requirements)
- * 1. When the landlord sends a reply, the tenant should receive it instantly
- * 2. When the tenant sends a valid text message, display it instantly
- * 
- * MESSAGE PERSISTENCE & HISTORY (5 requirements)
- * 3. Message history loads correctly on page open/refresh
- * 4. Messages appear from oldest to newest
- * 5. Each message shows the correct timestamp
- * 6. Empty state displays when no messages exist
- * 7. Lazy loading: older messages load when scrolling upward
- * 
- * THREAD MANAGEMENT (3 requirements)
- * 8. Landlord can mark thread as resolved (resolved label appears)
- * 9. Resolved threads remain visible in history
- * 10. Invalid thread ID shows error
- * 
- * DASHBOARD (1 requirement)
- * 11. All conversations load correctly in dashboard list
- * 
- * MESSAGE VALIDATION & ERROR HANDLING (2 requirements)
- * 12. Empty message is blocked with warning
- * 13. Server errors display error message
- * 
- * DATA INTEGRITY (1 requirement)
- * 14. Messages stored with correct timestamp
- * 
+ *
+ * REAL-TIME MESSAGING (2 requirements) 1. When the landlord sends a reply, the
+ * tenant should receive it instantly 2. When the tenant sends a valid text
+ * message, display it instantly
+ *
+ * MESSAGE PERSISTENCE & HISTORY (5 requirements) 3. Message history loads
+ * correctly on page open/refresh 4. Messages appear from oldest to newest 5.
+ * Each message shows the correct timestamp 6. Empty state displays when no
+ * messages exist 7. Lazy loading: older messages load when scrolling upward
+ *
+ * THREAD MANAGEMENT (3 requirements) 8. Landlord can mark thread as resolved
+ * (resolved label appears) 9. Resolved threads remain visible in history 10.
+ * Invalid thread ID shows error
+ *
+ * DASHBOARD (1 requirement) 11. All conversations load correctly in dashboard
+ * list
+ *
+ * MESSAGE VALIDATION & ERROR HANDLING (2 requirements) 12. Empty message is
+ * blocked with warning 13. Server errors display error message
+ *
+ * DATA INTEGRITY (1 requirement) 14. Messages stored with correct timestamp
+ *
  * =============================================================================
  */
 @ExtendWith(MockitoExtension.class)
@@ -124,7 +126,6 @@ public class MessagingRequirementsTest {
     // =========================================================================
     // REAL-TIME MESSAGING TESTS (Requirements 1-2)
     // =========================================================================
-
     @Nested
     @DisplayName("Real-Time Messaging Requirements")
     class RealTimeMessagingTests {
@@ -193,7 +194,6 @@ public class MessagingRequirementsTest {
     // =========================================================================
     // MESSAGE PERSISTENCE & HISTORY TESTS (Requirements 3-7)
     // =========================================================================
-
     @Nested
     @DisplayName("Message Persistence & History Requirements")
     class MessagePersistenceTests {
@@ -321,7 +321,6 @@ public class MessagingRequirementsTest {
     // =========================================================================
     // THREAD MANAGEMENT TESTS (Requirements 8-10)
     // =========================================================================
-
     @Nested
     @DisplayName("Thread Management Requirements")
     class ThreadManagementTests {
@@ -381,15 +380,14 @@ public class MessagingRequirementsTest {
             when(messageRepository.findById(999L)).thenReturn(Optional.empty());
 
             // When/Then: Attempting to resolve invalid thread throws exception
-            assertThrows(EntityNotFoundException.class, () ->
-                    messageService.markThreadAsResolved(999L, "landlord@test.com"));
+            assertThrows(EntityNotFoundException.class, ()
+                    -> messageService.markThreadAsResolved(999L, "landlord@test.com"));
         }
     }
 
     // =========================================================================
     // DASHBOARD TESTS (Requirement 11)
     // =========================================================================
-
     @Nested
     @DisplayName("Dashboard Requirements")
     class DashboardTests {
@@ -432,7 +430,6 @@ public class MessagingRequirementsTest {
     // =========================================================================
     // MESSAGE VALIDATION & ERROR HANDLING TESTS (Requirements 12-13)
     // =========================================================================
-
     @Nested
     @DisplayName("Message Validation & Error Handling Requirements")
     class ValidationAndErrorHandlingTests {
@@ -481,8 +478,8 @@ public class MessagingRequirementsTest {
             request.setMessageBody("Test message");
 
             // When/Then: Server error is thrown and can be caught by controller
-            RuntimeException exception = assertThrows(RuntimeException.class, () ->
-                    messageService.sendMessage("tenant@test.com", request));
+            RuntimeException exception = assertThrows(RuntimeException.class, ()
+                    -> messageService.sendMessage("tenant@test.com", request));
 
             assertEquals("Database connection failed", exception.getMessage());
         }
@@ -491,7 +488,6 @@ public class MessagingRequirementsTest {
     // =========================================================================
     // DATA INTEGRITY TESTS (Requirement 14)
     // =========================================================================
-
     @Nested
     @DisplayName("Data Integrity Requirements")
     class DataIntegrityTests {

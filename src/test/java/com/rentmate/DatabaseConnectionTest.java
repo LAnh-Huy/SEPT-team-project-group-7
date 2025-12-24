@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import com.rentmate.user.UserRepository;
+import com.rentmate.repositories.UserRepository;
 
 @SpringBootTest
 public class DatabaseConnectionTest {
@@ -18,7 +18,7 @@ public class DatabaseConnectionTest {
     public void testDatabaseConnection() {
         assertNotNull(userRepository);
         long count = userRepository.count(); //cannot access User class file for com.rentmate.model.User not found
-        
+
         assertTrue(count >= 0);
     }
 }

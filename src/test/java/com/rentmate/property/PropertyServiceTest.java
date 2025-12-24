@@ -1,37 +1,45 @@
 package com.rentmate.property;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
-
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.rentmate.property.dto.CreatePropertyRequest;
-import com.rentmate.property.dto.PropertyDTO;
-import com.rentmate.user.User;
-import com.rentmate.user.UserRepository;
+import com.rentmate.dto.property.CreatePropertyRequest;
+import com.rentmate.dto.property.PropertyDTO;
+import com.rentmate.models.Property;
+import com.rentmate.models.User;
+import com.rentmate.repositories.PropertyImageRepository;
+import com.rentmate.repositories.PropertyRepository;
+import com.rentmate.repositories.UserRepository;
+import com.rentmate.services.impl.PropertyServiceImpl;
 
 /**
  * =============================================================================
  * PROPERTY SERVICE UNIT TESTS
  * =============================================================================
- * 
- * Tests PropertyServiceImpl business logic with mocked repositories.
- * Verifies CRUD operations, filtering, authorization, and search.
- * 
+ *
+ * Tests PropertyServiceImpl business logic with mocked repositories. Verifies
+ * CRUD operations, filtering, authorization, and search.
+ *
  * Total: 20 tests
  * =============================================================================
  */
@@ -101,7 +109,6 @@ class PropertyServiceTest {
     // =========================================================================
     // GET ALL PROPERTIES TESTS
     // =========================================================================
-
     @Test
     @DisplayName("getAllProperties returns only active properties")
     void testGetAllPropertiesReturnsOnlyActive() {
@@ -131,7 +138,6 @@ class PropertyServiceTest {
     // =========================================================================
     // GET AVAILABLE PROPERTIES TESTS
     // =========================================================================
-
     @Test
     @DisplayName("getAvailableProperties returns only available and active properties")
     void testGetAvailableProperties() {
@@ -141,7 +147,7 @@ class PropertyServiceTest {
         rentedProperty.setIsActive(true);
 
         when(propertyRepository.findByAvailabilityStatus(Property.AvailabilityStatus.AVAILABLE))
-            .thenReturn(Arrays.asList(testProperty, testProperty2));
+                .thenReturn(Arrays.asList(testProperty, testProperty2));
         when(propertyImageRepository.findByPropertyId(any())).thenReturn(Collections.emptyList());
         when(userRepository.findById(any())).thenReturn(Optional.of(landlordUser));
 
@@ -153,7 +159,6 @@ class PropertyServiceTest {
     // =========================================================================
     // GET PROPERTY BY ID TESTS
     // =========================================================================
-
     @Test
     @DisplayName("getPropertyById returns property when found")
     void testGetPropertyByIdFound() {
@@ -179,7 +184,6 @@ class PropertyServiceTest {
     // =========================================================================
     // GET PROPERTIES BY LANDLORD TESTS
     // =========================================================================
-
     @Test
     @DisplayName("getPropertiesByLandlordId returns all landlord properties including inactive")
     void testGetPropertiesByLandlordId() {
@@ -189,7 +193,7 @@ class PropertyServiceTest {
         inactiveProperty.setIsActive(false);
 
         when(propertyRepository.findByLandlordId(100L))
-            .thenReturn(Arrays.asList(testProperty, testProperty2, inactiveProperty));
+                .thenReturn(Arrays.asList(testProperty, testProperty2, inactiveProperty));
         when(propertyImageRepository.findByPropertyId(any())).thenReturn(Collections.emptyList());
         when(userRepository.findById(any())).thenReturn(Optional.of(landlordUser));
 
@@ -211,7 +215,6 @@ class PropertyServiceTest {
     // =========================================================================
     // CREATE PROPERTY TESTS
     // =========================================================================
-
     @Test
     @DisplayName("createProperty saves and returns new property")
     void testCreateProperty() {
@@ -270,7 +273,6 @@ class PropertyServiceTest {
     // =========================================================================
     // UPDATE PROPERTY TESTS
     // =========================================================================
-
     @Test
     @DisplayName("updateProperty updates property when landlord is owner")
     void testUpdatePropertyByOwner() {
@@ -296,8 +298,8 @@ class PropertyServiceTest {
 
         when(propertyRepository.findById(1L)).thenReturn(Optional.of(testProperty));
 
-        assertThrows(RuntimeException.class, 
-            () -> propertyService.updateProperty(1L, 200L, request, false)); // Different landlord ID
+        assertThrows(RuntimeException.class,
+                () -> propertyService.updateProperty(1L, 200L, request, false)); // Different landlord ID
     }
 
     @Test
@@ -321,7 +323,6 @@ class PropertyServiceTest {
     // =========================================================================
     // DELETE PROPERTY TESTS
     // =========================================================================
-
     @Test
     @DisplayName("deleteProperty soft-deletes by setting isActive to false")
     void testDeletePropertySoftDelete() {
@@ -342,8 +343,8 @@ class PropertyServiceTest {
     void testDeletePropertyUnauthorized() {
         when(propertyRepository.findById(1L)).thenReturn(Optional.of(testProperty));
 
-        assertThrows(RuntimeException.class, 
-            () -> propertyService.deleteProperty(1L, 200L, false)); // Different user ID
+        assertThrows(RuntimeException.class,
+                () -> propertyService.deleteProperty(1L, 200L, false)); // Different user ID
     }
 
     @Test
@@ -361,7 +362,6 @@ class PropertyServiceTest {
     // =========================================================================
     // UPDATE STATUS TESTS
     // =========================================================================
-
     @Test
     @DisplayName("updatePropertyStatus changes availability status")
     void testUpdatePropertyStatus() {
@@ -401,7 +401,6 @@ class PropertyServiceTest {
     // =========================================================================
     // SEARCH PROPERTIES TESTS
     // =========================================================================
-
     @Test
     @DisplayName("searchProperties filters by city")
     void testSearchPropertiesByCity() {

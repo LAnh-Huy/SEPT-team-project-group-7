@@ -5,18 +5,34 @@ import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/**
- * Configuration for serving static resources like property images.
- * Images stored in src/main/resources/img/ will be accessible via /img/ URL path.
- */
+// This class configures how we serve static files like images.
+// In our app, property listings have images that need to be viewable by users.
+//
+// How the image serving flow works:
+// 1. Landlord uploads a property image through PropertyImageController
+// 2. The image file is saved to src/main/resources/img/properties/ folder
+// 3. The file path is stored in the database (PropertyImage table)
+// 4. When a user views properties, the frontend requests the image URL like /img/properties/house1.jpg
+// 5. This configuration tells Spring where to look for files matching /img/**
+// 6. Spring serves the actual file from the filesystem
+// 7. The image displays in the user's browser
+//
+// This works with:
+// - PropertyImageController.java (handles image uploads)
+// - ImageService.java (saves images to disk)
+// - PropertyImage.java (database model storing image paths)
+// - Frontend components that display property images
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(@NonNull ResourceHandlerRegistry registry) {
-        // Serve property images from src/main/resources/img/
+        // Map URL pattern /img/** to physical folder src/main/resources/img/
+        // For example: /img/properties/photo.jpg -> src/main/resources/img/properties/photo.jpg
         registry.addResourceHandler("/img/**")
                 .addResourceLocations("file:src/main/resources/img/")
-                .setCachePeriod(3600); // Cache for 1 hour
+                // Cache images for 1 hour (3600 seconds) to reduce server load
+                // Browsers will store the image locally and reuse it instead of downloading again
+                .setCachePeriod(3600);
     }
 }

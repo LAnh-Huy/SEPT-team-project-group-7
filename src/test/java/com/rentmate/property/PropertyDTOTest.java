@@ -1,25 +1,27 @@
 package com.rentmate.property;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import com.rentmate.property.dto.CreatePropertyRequest;
-import com.rentmate.property.dto.PropertyDTO;
+import com.rentmate.dto.property.CreatePropertyRequest;
+import com.rentmate.dto.property.PropertyDTO;
+import com.rentmate.models.Property;
 
 /**
  * =============================================================================
  * PROPERTY DTO UNIT TESTS
  * =============================================================================
- * 
- * Tests PropertyDTO and CreatePropertyRequest data transfer objects.
- * Verifies fromEntity conversion, getters/setters, and full address building.
- * 
+ *
+ * Tests PropertyDTO and CreatePropertyRequest data transfer objects. Verifies
+ * fromEntity conversion, getters/setters, and full address building.
+ *
  * Total: 10 tests
  * =============================================================================
  */
@@ -55,7 +57,6 @@ class PropertyDTOTest {
     // =========================================================================
     // PropertyDTO.fromEntity TESTS
     // =========================================================================
-
     @Test
     @DisplayName("fromEntity converts Property to PropertyDTO correctly")
     void testFromEntityConversion() {
@@ -140,7 +141,6 @@ class PropertyDTOTest {
     // =========================================================================
     // CreatePropertyRequest TESTS
     // =========================================================================
-
     @Test
     @DisplayName("CreatePropertyRequest getters and setters work correctly")
     void testCreatePropertyRequestGettersSetters() {

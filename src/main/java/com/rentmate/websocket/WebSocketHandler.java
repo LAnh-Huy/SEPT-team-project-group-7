@@ -1,3 +1,15 @@
+// WebSocket handler for managing real-time connections.
+// This would handle WebSocket events like connections, disconnections, and incoming messages.
+//
+// How this would work when implemented:
+// 1. User connects - onConnect() stores their session
+// 2. Keep track of all connected users in a session map
+// 3. When a message is sent, push it to the recipient's WebSocket
+// 4. When maintenance request updates, notify relevant users
+// 5. User disconnects - clean up their session
+//
+// Currently commented out - this is placeholder code for future real-time features.
+// When activated, it would work with WebSocketConfig and MessageController.
 /* 
 package com.rentmate.websocket;
 

@@ -26,11 +26,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rentmate.landlord.Landlord;
-import com.rentmate.propertymanager.PropertyManager;
-import com.rentmate.tenant.Tenant;
-import com.rentmate.user.User;
-import com.rentmate.user.UserRepository;
+import com.rentmate.models.Landlord;
+import com.rentmate.models.PropertyManager;
+import com.rentmate.models.Tenant;
+import com.rentmate.models.User;
+import com.rentmate.repositories.UserRepository;
 
 /**
  * Integration tests for TempAuthController (Authentication API).

@@ -1,6 +1,10 @@
 package com.rentmate.message;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rentmate.dto.message.MessageDTO;
+import com.rentmate.dto.message.ConversationDTO;
+import com.rentmate.dto.message.SendMessageRequest;
+import com.rentmate.services.MessageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,8 +29,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Integration tests for MessageController REST API
- * Tests all messaging endpoints and error handling
+ * Integration tests for MessageController REST API Tests all messaging
+ * endpoints and error handling
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -92,7 +96,6 @@ class MessageControllerTest {
     // =========================================================================
     // SEND MESSAGE TESTS
     // =========================================================================
-
     @Test
     @WithMockUser
     @DisplayName("When tenant sends a valid text message, it should be created successfully")
@@ -101,9 +104,9 @@ class MessageControllerTest {
                 .thenReturn(sampleMessage);
 
         mockMvc.perform(post("/api/messages")
-                        .param("senderEmail", "tenant@test.com")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(validRequest)))
+                .param("senderEmail", "tenant@test.com")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.messageId").value(1))
                 .andExpect(jsonPath("$.senderEmail").value("tenant@test.com"))
@@ -125,9 +128,9 @@ class MessageControllerTest {
                 .thenThrow(new IllegalArgumentException("Message body cannot be empty"));
 
         mockMvc.perform(post("/api/messages")
-                        .param("senderEmail", "tenant@test.com")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(emptyRequest)))
+                .param("senderEmail", "tenant@test.com")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(emptyRequest)))
                 .andExpect(status().isInternalServerError());
     }
 
@@ -139,9 +142,9 @@ class MessageControllerTest {
                 .thenThrow(new RuntimeException("Database connection failed"));
 
         mockMvc.perform(post("/api/messages")
-                        .param("senderEmail", "tenant@test.com")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(validRequest)))
+                .param("senderEmail", "tenant@test.com")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest)))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.error").exists());
     }
@@ -154,9 +157,9 @@ class MessageControllerTest {
                 .thenThrow(new EntityNotFoundException("User not found"));
 
         mockMvc.perform(post("/api/messages")
-                        .param("senderEmail", "tenant@test.com")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(validRequest)))
+                .param("senderEmail", "tenant@test.com")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(validRequest)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("User not found"));
     }
@@ -164,7 +167,6 @@ class MessageControllerTest {
     // =========================================================================
     // GET MESSAGES TESTS (History, Ordering, Empty State)
     // =========================================================================
-
     @Test
     @WithMockUser
     @DisplayName("When opening chat page, full message history should load correctly")
@@ -172,7 +174,7 @@ class MessageControllerTest {
         when(messageService.getAllMessagesForUser(anyString())).thenReturn(messageList);
 
         mockMvc.perform(get("/api/messages/all")
-                        .param("email", "tenant@test.com"))
+                .param("email", "tenant@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$[0].messageId").value(1))
@@ -185,15 +187,15 @@ class MessageControllerTest {
     void testMessagePersistsAfterRefresh() throws Exception {
         // First call - after sending
         when(messageService.getSentMessages(anyString())).thenReturn(messageList);
-        
+
         mockMvc.perform(get("/api/messages/sent")
-                        .param("email", "tenant@test.com"))
+                .param("email", "tenant@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].messageId").value(1));
 
         // Second call - simulating refresh
         mockMvc.perform(get("/api/messages/sent")
-                        .param("email", "tenant@test.com"))
+                .param("email", "tenant@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].messageId").value(1));
     }
@@ -219,8 +221,8 @@ class MessageControllerTest {
         when(messageService.getConversation(anyString(), anyString())).thenReturn(orderedMessages);
 
         mockMvc.perform(get("/api/messages/conversation")
-                        .param("email", "tenant@test.com")
-                        .param("partnerEmail", "landlord@test.com"))
+                .param("email", "tenant@test.com")
+                .param("partnerEmail", "landlord@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].messageId").value(1)) // Older first
                 .andExpect(jsonPath("$[1].messageId").value(2)); // Newer second
@@ -233,7 +235,7 @@ class MessageControllerTest {
         when(messageService.getInboxMessages(anyString())).thenReturn(messageList);
 
         mockMvc.perform(get("/api/messages/inbox")
-                        .param("email", "landlord@test.com"))
+                .param("email", "landlord@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sentAt").exists());
     }
@@ -245,7 +247,7 @@ class MessageControllerTest {
         when(messageService.getInboxMessages(anyString())).thenReturn(Collections.emptyList());
 
         mockMvc.perform(get("/api/messages/inbox")
-                        .param("email", "tenant@test.com"))
+                .param("email", "tenant@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$").isEmpty());
@@ -258,7 +260,7 @@ class MessageControllerTest {
         when(messageService.getConversations(anyString())).thenReturn(conversationList);
 
         mockMvc.perform(get("/api/messages/conversations")
-                        .param("email", "tenant@test.com"))
+                .param("email", "tenant@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$[0].partnerId").value(2))
@@ -270,7 +272,6 @@ class MessageControllerTest {
     // =========================================================================
     // SINGLE MESSAGE OPERATIONS
     // =========================================================================
-
     @Test
     @WithMockUser
     @DisplayName("When getting message by valid ID, should return message details")
@@ -298,7 +299,6 @@ class MessageControllerTest {
     // =========================================================================
     // MARK AS READ TESTS
     // =========================================================================
-
     @Test
     @WithMockUser
     @DisplayName("When landlord marks message as read, it should update correctly")
@@ -311,7 +311,7 @@ class MessageControllerTest {
         when(messageService.markAsRead(eq(1L), anyString())).thenReturn(readMessage);
 
         mockMvc.perform(put("/api/messages/1/read")
-                        .param("email", "landlord@test.com"))
+                .param("email", "landlord@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isRead").value(true))
                 .andExpect(jsonPath("$.readAt").exists());
@@ -325,7 +325,7 @@ class MessageControllerTest {
                 .thenThrow(new IllegalArgumentException("Only the receiver can mark a message as read"));
 
         mockMvc.perform(put("/api/messages/1/read")
-                        .param("email", "other@test.com"))
+                .param("email", "other@test.com"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Only the receiver can mark a message as read"));
     }
@@ -337,8 +337,8 @@ class MessageControllerTest {
         when(messageService.markConversationAsRead(anyString(), anyString())).thenReturn(3);
 
         mockMvc.perform(put("/api/messages/conversation/read")
-                        .param("email", "landlord@test.com")
-                        .param("partnerEmail", "tenant@test.com"))
+                .param("email", "landlord@test.com")
+                .param("partnerEmail", "tenant@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.markedAsRead").value(3))
                 .andExpect(jsonPath("$.message").value("3 messages marked as read"));
@@ -347,7 +347,6 @@ class MessageControllerTest {
     // =========================================================================
     // UNREAD MESSAGES TESTS
     // =========================================================================
-
     @Test
     @WithMockUser
     @DisplayName("When getting unread messages, should return only unread")
@@ -355,7 +354,7 @@ class MessageControllerTest {
         when(messageService.getUnreadMessages(anyString())).thenReturn(messageList);
 
         mockMvc.perform(get("/api/messages/unread")
-                        .param("email", "landlord@test.com"))
+                .param("email", "landlord@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].isRead").value(false));
     }
@@ -367,7 +366,7 @@ class MessageControllerTest {
         when(messageService.getUnreadCount(anyString())).thenReturn(5L);
 
         mockMvc.perform(get("/api/messages/unread/count")
-                        .param("email", "landlord@test.com"))
+                .param("email", "landlord@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unreadCount").value(5));
     }
@@ -375,7 +374,6 @@ class MessageControllerTest {
     // =========================================================================
     // DELETE MESSAGE TESTS
     // =========================================================================
-
     @Test
     @WithMockUser
     @DisplayName("When deleting own message, should succeed")
@@ -383,7 +381,7 @@ class MessageControllerTest {
         Mockito.doNothing().when(messageService).deleteMessage(eq(1L), anyString());
 
         mockMvc.perform(delete("/api/messages/1")
-                        .param("email", "tenant@test.com"))
+                .param("email", "tenant@test.com"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Message deleted successfully"));
     }
@@ -396,7 +394,7 @@ class MessageControllerTest {
                 .when(messageService).deleteMessage(eq(1L), anyString());
 
         mockMvc.perform(delete("/api/messages/1")
-                        .param("email", "other@test.com"))
+                .param("email", "other@test.com"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("You are not authorized to delete this message"));
     }

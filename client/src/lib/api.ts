@@ -55,7 +55,7 @@
  * TODO: For production, use environment variable:
  * const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://3.104.89.222:8080';
  */
-export const API_BASE_URL = 'http://3.104.89.222:8080';
+export const API_BASE_URL = 'http://127.0.0.1:8080';
 
 /**
  * API endpoints configuration.

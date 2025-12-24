@@ -21,23 +21,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.rentmate.landlord.Landlord;
-import com.rentmate.tenant.Tenant;
-import com.rentmate.user.User;
-import com.rentmate.user.UserRepository;
+import com.rentmate.models.Landlord;
+import com.rentmate.models.Tenant;
+import com.rentmate.models.User;
+import com.rentmate.repositories.UserRepository;
 
 /**
  * Security and Session tests for Authentication.
- * 
- * Tests cover:
- * - Role-based access restrictions
- * - Protected route access
- * - Session/Token handling (stateless API validation)
- * - Logout behavior
- * 
- * Note: Current implementation uses stateless session management.
- * These tests validate API-level security behaviors that would support
- * frontend session management.
+ *
+ * Tests cover: - Role-based access restrictions - Protected route access -
+ * Session/Token handling (stateless API validation) - Logout behavior
+ *
+ * Note: Current implementation uses stateless session management. These tests
+ * validate API-level security behaviors that would support frontend session
+ * management.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -62,7 +59,6 @@ class AuthSecurityTest {
     // =========================================================================
     // ROLE RESTRICTION TESTS
     // =========================================================================
-
     @Test
     @Order(1)
     @DisplayName("Role Restriction - Tenant login returns tenant role, not landlord")
@@ -70,7 +66,7 @@ class AuthSecurityTest {
         // Register as tenant
         String email = TEST_EMAIL_PREFIX + "tenant_role@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "TENANT");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -96,7 +92,7 @@ class AuthSecurityTest {
     void testLandlordRoleRestriction() throws Exception {
         String email = TEST_EMAIL_PREFIX + "landlord_role@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "LANDLORD");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -119,7 +115,7 @@ class AuthSecurityTest {
     void testPropertyManagerRoleRestriction() throws Exception {
         String email = TEST_EMAIL_PREFIX + "pm_role@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "PROPERTY_MANAGER");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -183,7 +179,6 @@ class AuthSecurityTest {
     // =========================================================================
     // PROTECTED ROUTE TESTS (API Level)
     // =========================================================================
-
     @Test
     @Order(6)
     @DisplayName("Public Route - Health endpoint is accessible without authentication")
@@ -223,14 +218,13 @@ class AuthSecurityTest {
     // =========================================================================
     // SESSION PERSISTENCE TESTS (API Level - supports frontend session management)
     // =========================================================================
-
     @Test
     @Order(8)
     @DisplayName("Session Persistence - Login returns consistent user data for same credentials")
     void testLoginReturnsConsistentData() throws Exception {
         String email = TEST_EMAIL_PREFIX + "persistent@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "TENANT");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -277,7 +271,7 @@ class AuthSecurityTest {
     void testLoginDataCanBeUsedForValidation() throws Exception {
         String email = TEST_EMAIL_PREFIX + "validation@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "LANDLORD");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -301,14 +295,13 @@ class AuthSecurityTest {
     // =========================================================================
     // LOGOUT BEHAVIOR TESTS (API Level)
     // =========================================================================
-
     @Test
     @Order(10)
     @DisplayName("Logout - After logout (clearing stored credentials), re-login is required")
     void testLogoutRequiresReLogin() throws Exception {
         String email = TEST_EMAIL_PREFIX + "logout_test@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "TENANT");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -366,14 +359,13 @@ class AuthSecurityTest {
     // =========================================================================
     // SESSION EXPIRATION HANDLING TESTS
     // =========================================================================
-
     @Test
     @Order(12)
     @DisplayName("Session Expiration - Each request requires valid credentials (stateless)")
     void testStatelessSessionValidation() throws Exception {
         String email = TEST_EMAIL_PREFIX + "stateless@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "TENANT");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -427,7 +419,6 @@ class AuthSecurityTest {
     // =========================================================================
     // PROTECTED ROUTE AFTER LOGOUT TESTS
     // =========================================================================
-
     @Test
     @Order(14)
     @DisplayName("Protected Route After Logout - Cannot access user data without valid login")
@@ -450,7 +441,7 @@ class AuthSecurityTest {
     void testCorrectCredentialsRequiredAfterFailedAttempt() throws Exception {
         String email = TEST_EMAIL_PREFIX + "retry@example.com";
         Map<String, String> registerRequest = createRegisterRequest(email, "TENANT");
-        
+
         mockMvc.perform(post("/api/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(registerRequest)))
@@ -482,7 +473,6 @@ class AuthSecurityTest {
     // =========================================================================
     // HELPER METHODS
     // =========================================================================
-
     private Map<String, String> createRegisterRequest(String email, String role) {
         Map<String, String> request = new HashMap<>();
         request.put("email", email);

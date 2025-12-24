@@ -12,14 +12,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.rentmate.models.Property;
+
 /**
  * =============================================================================
  * PROPERTY ENTITY UNIT TESTS
  * =============================================================================
- * 
- * Tests Property entity creation, properties, enums, and basic behavior.
- * These are pure unit tests with no database or Spring context.
- * 
+ *
+ * Tests Property entity creation, properties, enums, and basic behavior. These
+ * are pure unit tests with no database or Spring context.
+ *
  * Total: 12 tests
  * =============================================================================
  */
@@ -153,7 +155,7 @@ class PropertyTest {
     void testPropertyGeoLocation() {
         property.setLatitude(new BigDecimal("34.05223420"));
         property.setLongitude(new BigDecimal("-118.24368490"));
-        
+
         assertEquals(new BigDecimal("34.05223420"), property.getLatitude());
         assertEquals(new BigDecimal("-118.24368490"), property.getLongitude());
     }
@@ -171,31 +173,31 @@ class PropertyTest {
     void testFullConstructor() {
         LocalDateTime now = LocalDateTime.now();
         Property fullProperty = new Property(
-            1L,                                         // propertyId
-            100L,                                       // landlordId
-            "Test Property",                            // propertyName
-            Property.PropertyType.HOUSE,                // propertyType
-            "456 Main St",                              // addressLine1
-            null,                                       // addressLine2
-            "New York",                                 // city
-            "NY",                                       // stateProvince
-            "10001",                                    // postalCode
-            "USA",                                      // country
-            new BigDecimal("40.71278000"),              // latitude
-            new BigDecimal("-74.00594000"),             // longitude
-            "Spacious house",                           // description
-            4,                                          // numberOfBedrooms
-            new BigDecimal("2.5"),                      // numberOfBathrooms
-            new BigDecimal("2000.00"),                  // squareFootage
-            new BigDecimal("3500.00"),                  // monthlyRent
-            new BigDecimal("7000.00"),                  // securityDeposit
-            Property.AvailabilityStatus.AVAILABLE,      // availabilityStatus
-            LocalDate.of(2025, 2, 1),                   // availableFrom
-            true,                                       // isActive
-            now,                                        // createdAt
-            now                                         // updatedAt
+                1L, // propertyId
+                100L, // landlordId
+                "Test Property", // propertyName
+                Property.PropertyType.HOUSE, // propertyType
+                "456 Main St", // addressLine1
+                null, // addressLine2
+                "New York", // city
+                "NY", // stateProvince
+                "10001", // postalCode
+                "USA", // country
+                new BigDecimal("40.71278000"), // latitude
+                new BigDecimal("-74.00594000"), // longitude
+                "Spacious house", // description
+                4, // numberOfBedrooms
+                new BigDecimal("2.5"), // numberOfBathrooms
+                new BigDecimal("2000.00"), // squareFootage
+                new BigDecimal("3500.00"), // monthlyRent
+                new BigDecimal("7000.00"), // securityDeposit
+                Property.AvailabilityStatus.AVAILABLE, // availabilityStatus
+                LocalDate.of(2025, 2, 1), // availableFrom
+                true, // isActive
+                now, // createdAt
+                now // updatedAt
         );
-        
+
         assertEquals(1L, fullProperty.getPropertyId());
         assertEquals(100L, fullProperty.getLandlordId());
         assertEquals("Test Property", fullProperty.getPropertyName());

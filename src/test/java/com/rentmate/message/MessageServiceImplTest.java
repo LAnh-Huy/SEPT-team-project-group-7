@@ -1,9 +1,15 @@
 package com.rentmate.message;
 
-import com.rentmate.property.Property;
-import com.rentmate.property.PropertyRepository;
-import com.rentmate.user.User;
-import com.rentmate.user.UserRepository;
+import com.rentmate.models.Property;
+import com.rentmate.models.Message;
+import com.rentmate.models.User;
+import com.rentmate.repositories.PropertyRepository;
+import com.rentmate.repositories.UserRepository;
+import com.rentmate.repositories.MessageRepository;
+import com.rentmate.dto.message.MessageDTO;
+import com.rentmate.dto.message.ConversationDTO;
+import com.rentmate.dto.message.SendMessageRequest;
+import com.rentmate.services.impl.MessageServiceImpl;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -21,8 +27,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests for MessageServiceImpl
- * Tests all messaging business logic
+ * Unit tests for MessageServiceImpl Tests all messaging business logic
  */
 @ExtendWith(MockitoExtension.class)
 class MessageServiceImplTest {
@@ -82,7 +87,6 @@ class MessageServiceImplTest {
     // =========================================================================
     // SEND MESSAGE TESTS
     // =========================================================================
-
     @Test
     @DisplayName("When tenant sends valid message, it should be stored in database with correct timestamp")
     void testSendValidMessage() {
@@ -145,8 +149,8 @@ class MessageServiceImplTest {
 
         when(userRepository.findByEmail("unknown@test.com")).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class, () ->
-                messageService.sendMessage("unknown@test.com", request));
+        assertThrows(EntityNotFoundException.class, ()
+                -> messageService.sendMessage("unknown@test.com", request));
     }
 
     @Test
@@ -160,14 +164,13 @@ class MessageServiceImplTest {
         when(userRepository.findByEmail("tenant@test.com")).thenReturn(Optional.of(tenant));
         when(userRepository.findByEmail("unknown@test.com")).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class, () ->
-                messageService.sendMessage("tenant@test.com", request));
+        assertThrows(EntityNotFoundException.class, ()
+                -> messageService.sendMessage("tenant@test.com", request));
     }
 
     // =========================================================================
     // GET MESSAGES TESTS
     // =========================================================================
-
     @Test
     @DisplayName("When opening chat page, full history should load correctly")
     void testGetAllMessagesForUser() {
@@ -230,7 +233,6 @@ class MessageServiceImplTest {
     // =========================================================================
     // CONVERSATION TESTS
     // =========================================================================
-
     @Test
     @DisplayName("When viewing history, messages should be ordered oldest to newest")
     void testGetConversationOrdering() {
@@ -286,7 +288,6 @@ class MessageServiceImplTest {
     // =========================================================================
     // MARK AS READ TESTS
     // =========================================================================
-
     @Test
     @DisplayName("When landlord marks message as read, it should update correctly")
     void testMarkAsRead() {
@@ -307,8 +308,8 @@ class MessageServiceImplTest {
         when(userRepository.findByEmail("tenant@test.com")).thenReturn(Optional.of(tenant));
         when(messageRepository.findById(1L)).thenReturn(Optional.of(sampleMessage));
 
-        assertThrows(IllegalArgumentException.class, () ->
-                messageService.markAsRead(1L, "tenant@test.com"));
+        assertThrows(IllegalArgumentException.class, ()
+                -> messageService.markAsRead(1L, "tenant@test.com"));
     }
 
     @Test
@@ -317,8 +318,8 @@ class MessageServiceImplTest {
         when(userRepository.findByEmail("landlord@test.com")).thenReturn(Optional.of(landlord));
         when(messageRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class, () ->
-                messageService.markAsRead(999L, "landlord@test.com"));
+        assertThrows(EntityNotFoundException.class, ()
+                -> messageService.markAsRead(999L, "landlord@test.com"));
     }
 
     @Test
@@ -347,7 +348,6 @@ class MessageServiceImplTest {
     // =========================================================================
     // UNREAD MESSAGES TESTS
     // =========================================================================
-
     @Test
     @DisplayName("When getting unread messages, should return only unread")
     void testGetUnreadMessages() {
@@ -376,7 +376,6 @@ class MessageServiceImplTest {
     // =========================================================================
     // SINGLE MESSAGE OPERATIONS
     // =========================================================================
-
     @Test
     @DisplayName("When getting message by valid ID, should return message")
     void testGetMessageById() {
@@ -394,14 +393,13 @@ class MessageServiceImplTest {
     void testGetMessageByInvalidId() {
         when(messageRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class, () ->
-                messageService.getMessageById(999L));
+        assertThrows(EntityNotFoundException.class, ()
+                -> messageService.getMessageById(999L));
     }
 
     // =========================================================================
     // DELETE MESSAGE TESTS
     // =========================================================================
-
     @Test
     @DisplayName("When sender deletes own message, should succeed")
     void testDeleteMessageBySender() {
@@ -434,8 +432,8 @@ class MessageServiceImplTest {
         when(userRepository.findByEmail("other@test.com")).thenReturn(Optional.of(other));
         when(messageRepository.findById(1L)).thenReturn(Optional.of(sampleMessage));
 
-        assertThrows(IllegalArgumentException.class, () ->
-                messageService.deleteMessage(1L, "other@test.com"));
+        assertThrows(IllegalArgumentException.class, ()
+                -> messageService.deleteMessage(1L, "other@test.com"));
     }
 
     @Test
@@ -444,7 +442,7 @@ class MessageServiceImplTest {
         when(userRepository.findByEmail("tenant@test.com")).thenReturn(Optional.of(tenant));
         when(messageRepository.findById(999L)).thenReturn(Optional.empty());
 
-        assertThrows(EntityNotFoundException.class, () ->
-                messageService.deleteMessage(999L, "tenant@test.com"));
+        assertThrows(EntityNotFoundException.class, ()
+                -> messageService.deleteMessage(999L, "tenant@test.com"));
     }
 }

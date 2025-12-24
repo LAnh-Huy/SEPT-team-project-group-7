@@ -1,0 +1,191 @@
+package com.rentmate.controllers;
+
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.rentmate.dto.property.CreatePropertyRequest;
+import com.rentmate.dto.property.PropertyDTO;
+import com.rentmate.models.User;
+import com.rentmate.repositories.UserRepository;
+import com.rentmate.services.PropertyService;
+
+// Controller for managing rental properties.
+// This handles all property-related operations like listing, creating, updating, and deleting properties.
+//
+// How properties flow through the app:
+// 1. Landlord creates a property listing through the frontend
+// 2. Request arrives at POST /api/properties with property details
+// 3. Property is saved to database with the landlord's ID
+// 4. Tenants can view available properties through GET /api/properties/available
+// 5. They can search/filter using GET /api/properties/search
+// 6. When interested, they can view full details with GET /api/properties/{id}
+// 7. Landlords can update their properties with PUT /api/properties/{id}
+// 8. They can change status (available/rented) with PATCH endpoints
+// 9. Property managers have elevated permissions to manage any property
+//
+// This controller works with:
+// - PropertyService.java (business logic)
+// - Property.java (database model)
+// - PropertyDTO.java (data transfer object for API responses)
+// - UserRepository (to verify landlord/property manager permissions)
+@RestController
+@RequestMapping(value = "/api/properties")
+public class PropertyController {
+
+    // Service layer containing property business logic
+    @Autowired
+    private PropertyService propertyService;
+
+    // Repository to verify user permissions
+    @Autowired
+    private UserRepository userRepository;
+
+    // Get all available properties that tenants can see and rent.
+    // This shows both active available properties and inactive properties that aren't currently rented.
+    @GetMapping("/available")
+    public ResponseEntity<List<PropertyDTO>> getAvailableProperties() {
+        return ResponseEntity.ok(propertyService.getVisiblePropertiesForTenants());
+    }
+
+    // Get all properties in the system (admin/property manager view).
+    @GetMapping("/all")
+    public ResponseEntity<List<PropertyDTO>> getAllProperties() {
+        return ResponseEntity.ok(propertyService.getAllProperties());
+    }
+
+    // Get a specific property by its ID.
+    // Returns full property details including address, rent, bedrooms, etc.
+    @GetMapping("/{id}")
+    public ResponseEntity<PropertyDTO> getPropertyById(@PathVariable Long id) {
+        try {
+            PropertyDTO property = propertyService.getPropertyById(id);
+            return ResponseEntity.ok(property);
+        } catch (RuntimeException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    // Get all properties owned by a specific landlord.
+    // Used for displaying a landlord's portfolio.
+    @GetMapping("/landlord/{landlordId}")
+    public ResponseEntity<List<PropertyDTO>> getPropertiesByLandlordId(@PathVariable Long landlordId) {
+        return ResponseEntity.ok(propertyService.getPropertiesByLandlordId(landlordId));
+    }
+
+    // Get properties owned by the currently logged in landlord.
+    // The user's email is passed in the request header.
+    @GetMapping("/my-properties")
+    public ResponseEntity<List<PropertyDTO>> getMyProperties(@RequestHeader("X-User-Email") String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return ResponseEntity.ok(propertyService.getPropertiesByLandlordId(user.getUserId()));
+    }
+
+    // Create a new property listing.
+    // Only landlords can create properties, linked to their user ID.
+    @PostMapping
+    public ResponseEntity<PropertyDTO> createProperty(
+            @RequestHeader("X-User-Email") String email,
+            @RequestBody CreatePropertyRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        PropertyDTO created = propertyService.createProperty(user.getUserId(), request);
+        return ResponseEntity.ok(created);
+    }
+
+    // Update an existing property.
+    // Only the property owner (landlord) or a property manager can update it.
+    @PutMapping("/{id}")
+    public ResponseEntity<PropertyDTO> updateProperty(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Email") String email,
+            @RequestBody CreatePropertyRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        // Property managers have permission to update any property
+        boolean isPropertyManager = user.getUserType() == User.UserType.PROPERTY_MANAGER;
+        try {
+            PropertyDTO updated = propertyService.updateProperty(id, user.getUserId(), request, isPropertyManager);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    // Delete a property listing.
+    // Only the owner or property manager can delete.
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, String>> deleteProperty(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Email") String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        boolean isPropertyManager = user.getUserType() == User.UserType.PROPERTY_MANAGER;
+        try {
+            propertyService.deleteProperty(id, user.getUserId(), isPropertyManager);
+            return ResponseEntity.ok(Map.of("message", "Property deleted successfully", "propertyId", id.toString()));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // Update the availability status of a property (AVAILABLE, RENTED, PENDING).
+    // Used when a property is rented out or becomes available again.
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<PropertyDTO> updatePropertyStatus(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> statusUpdate) {
+        try {
+            String status = statusUpdate.get("status");
+            PropertyDTO updated = propertyService.updatePropertyStatus(id, status);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    // Toggle whether a property is active (visible to tenants) or inactive (hidden).
+    // Landlords might deactivate properties for maintenance or other reasons.
+    @PatchMapping("/{id}/active")
+    public ResponseEntity<PropertyDTO> updatePropertyActiveStatus(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Email") String email,
+            @RequestBody Map<String, Boolean> activeUpdate) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        boolean isPropertyManager = user.getUserType() == User.UserType.PROPERTY_MANAGER;
+        try {
+            Boolean isActive = activeUpdate.get("isActive");
+            PropertyDTO updated = propertyService.updatePropertyActiveStatus(id, user.getUserId(), isActive, isPropertyManager);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    // Search for properties based on filters.
+    // Tenants use this to find properties matching their criteria (location, bedrooms, type).
+    // All parameters are optional, so any combination of filters works.
+    @GetMapping("/search")
+    public ResponseEntity<List<PropertyDTO>> searchProperties(
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String propertyType,
+            @RequestParam(required = false) Integer minBedrooms,
+            @RequestParam(required = false) Integer maxBedrooms) {
+        return ResponseEntity.ok(propertyService.searchProperties(city, propertyType, minBedrooms, maxBedrooms));
+    }
+}

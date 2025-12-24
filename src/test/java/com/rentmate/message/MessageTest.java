@@ -1,6 +1,7 @@
 package com.rentmate.message;
 
-import com.rentmate.user.User;
+import com.rentmate.models.User;
+import com.rentmate.models.Message;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -10,8 +11,8 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Unit tests for Message entity
- * Tests message creation, timestamps, and entity relationships
+ * Unit tests for Message entity Tests message creation, timestamps, and entity
+ * relationships
  */
 class MessageTest {
 
@@ -118,7 +119,7 @@ class MessageTest {
     void testSetters() {
         message.setSubject("Updated Subject");
         message.setMessageBody("Updated body");
-        
+
         assertEquals("Updated Subject", message.getSubject());
         assertEquals("Updated body", message.getMessageBody());
     }

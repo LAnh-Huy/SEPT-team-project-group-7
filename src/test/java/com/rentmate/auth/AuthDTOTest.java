@@ -1,22 +1,21 @@
 package com.rentmate.auth;
 
-import com.rentmate.temp.TempAuthController.LoginRequest;
-import com.rentmate.temp.TempAuthController.RegisterRequest;
+import com.rentmate.controllers.AuthController.LoginRequest;
+import com.rentmate.controllers.AuthController.RegisterRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Unit tests for Authentication DTOs (LoginRequest and RegisterRequest).
- * Tests getter/setter methods and data integrity.
+ * Unit tests for Authentication DTOs (LoginRequest and RegisterRequest). Tests
+ * getter/setter methods and data integrity.
  */
 class AuthDTOTest {
 
     // =========================================================================
     // LOGIN REQUEST DTO TESTS
     // =========================================================================
-
     @Test
     @DisplayName("LoginRequest - Create with all fields")
     void testLoginRequestCreation() {
@@ -35,7 +34,7 @@ class AuthDTOTest {
     void testLoginRequestEmail() {
         LoginRequest request = new LoginRequest();
         assertNull(request.getEmail());
-        
+
         request.setEmail("user@domain.com");
         assertEquals("user@domain.com", request.getEmail());
     }
@@ -45,7 +44,7 @@ class AuthDTOTest {
     void testLoginRequestPassword() {
         LoginRequest request = new LoginRequest();
         assertNull(request.getPassword());
-        
+
         request.setPassword("securePass123!");
         assertEquals("securePass123!", request.getPassword());
     }
@@ -56,10 +55,10 @@ class AuthDTOTest {
         LoginRequest request = new LoginRequest();
         request.setEmail("test@example.com");
         request.setPassword("password");
-        
+
         // Role can be null
         assertNull(request.getRole());
-        
+
         // Role can be set
         request.setRole("LANDLORD");
         assertEquals("LANDLORD", request.getRole());
@@ -81,7 +80,6 @@ class AuthDTOTest {
     // =========================================================================
     // REGISTER REQUEST DTO TESTS
     // =========================================================================
-
     @Test
     @DisplayName("RegisterRequest - Create with all fields")
     void testRegisterRequestCreation() {
@@ -106,7 +104,7 @@ class AuthDTOTest {
     void testRegisterRequestEmail() {
         RegisterRequest request = new RegisterRequest();
         assertNull(request.getEmail());
-        
+
         request.setEmail("register@test.com");
         assertEquals("register@test.com", request.getEmail());
     }
@@ -116,7 +114,7 @@ class AuthDTOTest {
     void testRegisterRequestPassword() {
         RegisterRequest request = new RegisterRequest();
         assertNull(request.getPassword());
-        
+
         request.setPassword("MySecurePassword!");
         assertEquals("MySecurePassword!", request.getPassword());
     }
@@ -126,7 +124,7 @@ class AuthDTOTest {
     void testRegisterRequestFirstName() {
         RegisterRequest request = new RegisterRequest();
         assertNull(request.getFirstName());
-        
+
         request.setFirstName("Jane");
         assertEquals("Jane", request.getFirstName());
     }
@@ -136,7 +134,7 @@ class AuthDTOTest {
     void testRegisterRequestLastName() {
         RegisterRequest request = new RegisterRequest();
         assertNull(request.getLastName());
-        
+
         request.setLastName("Smith");
         assertEquals("Smith", request.getLastName());
     }
@@ -146,7 +144,7 @@ class AuthDTOTest {
     void testRegisterRequestPhoneNumber() {
         RegisterRequest request = new RegisterRequest();
         assertNull(request.getPhoneNumber());
-        
+
         request.setPhoneNumber("+1-555-123-4567");
         assertEquals("+1-555-123-4567", request.getPhoneNumber());
     }
@@ -156,7 +154,7 @@ class AuthDTOTest {
     void testRegisterRequestRole() {
         RegisterRequest request = new RegisterRequest();
         assertNull(request.getRole());
-        
+
         request.setRole("PROPERTY_MANAGER");
         assertEquals("PROPERTY_MANAGER", request.getRole());
     }
@@ -170,7 +168,7 @@ class AuthDTOTest {
         request.setFirstName("Test");
         request.setLastName("User");
         request.setRole("TENANT");
-        
+
         // Phone number can be null
         assertNull(request.getPhoneNumber());
     }
@@ -179,10 +177,10 @@ class AuthDTOTest {
     @DisplayName("RegisterRequest - All different role formats")
     void testRegisterRequestRoleFormats() {
         RegisterRequest request = new RegisterRequest();
-        
-        String[] validRoles = {"TENANT", "LANDLORD", "PROPERTY_MANAGER", 
-                               "tenant", "landlord", "property-manager"};
-        
+
+        String[] validRoles = {"TENANT", "LANDLORD", "PROPERTY_MANAGER",
+            "tenant", "landlord", "property-manager"};
+
         for (String role : validRoles) {
             request.setRole(role);
             assertEquals(role, request.getRole());
@@ -195,7 +193,7 @@ class AuthDTOTest {
         RegisterRequest request = new RegisterRequest();
         request.setFirstName("José");
         request.setLastName("García-López");
-        
+
         assertEquals("José", request.getFirstName());
         assertEquals("García-López", request.getLastName());
     }
@@ -204,7 +202,7 @@ class AuthDTOTest {
     @DisplayName("RegisterRequest - International phone formats")
     void testRegisterRequestInternationalPhone() {
         RegisterRequest request = new RegisterRequest();
-        
+
         String[] phoneFormats = {
             "+1-555-123-4567",
             "+44 20 7946 0958",
@@ -212,7 +210,7 @@ class AuthDTOTest {
             "(555) 123-4567",
             "555.123.4567"
         };
-        
+
         for (String phone : phoneFormats) {
             request.setPhoneNumber(phone);
             assertEquals(phone, request.getPhoneNumber());
