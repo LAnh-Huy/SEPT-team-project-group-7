@@ -106,6 +106,20 @@ export const ENDPOINTS = {
   propertyManager: {
     dashboard: '/api/property-manager/dashboard',
   },
+  // Maintenance endpoints
+  maintenance: {
+    base: '/api/maintenance',
+    tenant: '/api/maintenance/tenant',
+    landlord: '/api/maintenance/landlord',
+    all: '/api/maintenance/all',
+    property: (propertyId: number) => `/api/maintenance/property/${propertyId}`,
+    single: (requestId: number) => `/api/maintenance/${requestId}`,
+    status: (requestId: number) => `/api/maintenance/${requestId}/status`,
+    notes: (requestId: number) => `/api/maintenance/${requestId}/notes`,
+    cancel: (requestId: number) => `/api/maintenance/${requestId}/cancel`,
+    highPriority: '/api/maintenance/landlord/high-priority',
+    pendingCount: '/api/maintenance/landlord/pending-count',
+  },
   // Message endpoints
   messages: {
     send: '/api/messages',
@@ -206,6 +220,55 @@ export interface ConversationDTO {
   lastMessageAt: string;
   unreadCount: number;
   hasUnread: boolean;
+}
+
+/**
+ * Maintenance Request DTO from backend.
+ */
+export interface MaintenanceRequestDTO {
+  requestId: number;
+  propertyId: number;
+  propertyName: string;
+  propertyAddress: string;
+  tenantId: number;
+  tenantName: string;
+  tenantEmail: string;
+  landlordId: number;
+  landlordName: string;
+  landlordEmail: string;
+  assignedToId?: number;
+  assignedToName?: string;
+  title: string;
+  description: string;
+  priority: string;
+  category: string;
+  status: string;
+  notes?: string;
+  submittedDate?: string;
+  startedDate?: string;
+  completedDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Create maintenance request payload.
+ */
+export interface CreateMaintenanceRequestDTO {
+  propertyId: number;
+  title: string;
+  description: string;
+  priority?: string;
+  category?: string;
+}
+
+/**
+ * Update maintenance status payload.
+ */
+export interface UpdateMaintenanceStatusDTO {
+  status?: string;
+  assignedToId?: number;
+  notes?: string;
 }
 
 /**
@@ -582,6 +645,115 @@ export const api = {
       return fetchApi<{ message: string }>(`${ENDPOINTS.messages.delete(messageId)}?email=${encodeURIComponent(email)}`, {
         method: 'DELETE',
       });
+    },
+  },
+
+  /**
+   * Maintenance request methods - CRUD operations for maintenance requests.
+   */
+  maintenance: {
+    /**
+     * Create a new maintenance request (tenant).
+     * @param email - Tenant email
+     * @param data - Request data
+     */
+    create: async (email: string, data: CreateMaintenanceRequestDTO): Promise<MaintenanceRequestDTO> => {
+      return fetchApi<MaintenanceRequestDTO>(`${ENDPOINTS.maintenance.base}?email=${encodeURIComponent(email)}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+
+    /**
+     * Get a single maintenance request by ID.
+     * @param requestId - Request ID
+     */
+    getById: async (requestId: number): Promise<MaintenanceRequestDTO> => {
+      return fetchApi<MaintenanceRequestDTO>(ENDPOINTS.maintenance.single(requestId));
+    },
+
+    /**
+     * Get all maintenance requests for a tenant.
+     * @param email - Tenant email
+     */
+    getTenantRequests: async (email: string): Promise<MaintenanceRequestDTO[]> => {
+      return fetchApi<MaintenanceRequestDTO[]>(`${ENDPOINTS.maintenance.tenant}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get all maintenance requests for a landlord.
+     * @param email - Landlord email
+     */
+    getLandlordRequests: async (email: string): Promise<MaintenanceRequestDTO[]> => {
+      return fetchApi<MaintenanceRequestDTO[]>(`${ENDPOINTS.maintenance.landlord}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get all maintenance requests for a property.
+     * @param propertyId - Property ID
+     */
+    getByProperty: async (propertyId: number): Promise<MaintenanceRequestDTO[]> => {
+      return fetchApi<MaintenanceRequestDTO[]>(ENDPOINTS.maintenance.property(propertyId));
+    },
+
+    /**
+     * Get all maintenance requests (admin/property manager).
+     */
+    getAll: async (): Promise<MaintenanceRequestDTO[]> => {
+      return fetchApi<MaintenanceRequestDTO[]>(ENDPOINTS.maintenance.all);
+    },
+
+    /**
+     * Update maintenance request status.
+     * @param requestId - Request ID
+     * @param email - User email (landlord/property manager)
+     * @param data - Status update data
+     */
+    updateStatus: async (requestId: number, email: string, data: UpdateMaintenanceStatusDTO): Promise<MaintenanceRequestDTO> => {
+      return fetchApi<MaintenanceRequestDTO>(`${ENDPOINTS.maintenance.status(requestId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      });
+    },
+
+    /**
+     * Add notes to a maintenance request.
+     * @param requestId - Request ID
+     * @param email - User email
+     * @param notes - Notes to add
+     */
+    addNotes: async (requestId: number, email: string, notes: string): Promise<MaintenanceRequestDTO> => {
+      return fetchApi<MaintenanceRequestDTO>(`${ENDPOINTS.maintenance.notes(requestId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ notes }),
+      });
+    },
+
+    /**
+     * Cancel a maintenance request.
+     * @param requestId - Request ID
+     * @param email - User email
+     */
+    cancel: async (requestId: number, email: string): Promise<MaintenanceRequestDTO> => {
+      return fetchApi<MaintenanceRequestDTO>(`${ENDPOINTS.maintenance.cancel(requestId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+      });
+    },
+
+    /**
+     * Get high priority requests for a landlord.
+     * @param email - Landlord email
+     */
+    getHighPriority: async (email: string): Promise<MaintenanceRequestDTO[]> => {
+      return fetchApi<MaintenanceRequestDTO[]>(`${ENDPOINTS.maintenance.highPriority}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get count of pending requests for a landlord.
+     * @param email - Landlord email
+     */
+    getPendingCount: async (email: string): Promise<{ count: number }> => {
+      return fetchApi<{ count: number }>(`${ENDPOINTS.maintenance.pendingCount}?email=${encodeURIComponent(email)}`);
     },
   },
 
