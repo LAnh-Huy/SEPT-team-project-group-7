@@ -28,6 +28,9 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
   const [uploading, setUploading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
+  const [previewDoc, setPreviewDoc] = useState<DocumentDTO | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const sessionUser = useMemo(() => loadSession(), []);
@@ -145,6 +148,16 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
 
   const handleDownload = (doc: DocumentDTO) => {
     window.open(`${API_BASE_URL}${doc.downloadUrl}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const handlePreview = (doc: DocumentDTO) => {
+    setPreviewDoc(doc);
+    setPreviewOpen(true);
+  };
+
+  const canInlinePreview = (doc: DocumentDTO) => {
+    const ct = (doc.contentType || '').toLowerCase();
+    return ct.includes('pdf') || doc.originalFilename.toLowerCase().endsWith('.pdf');
   };
 
   const handleDialogOpenChange = (open: boolean) => {
@@ -339,7 +352,7 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={() => handlePreview(document)}>
                     <Eye className="w-4 h-4" />
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => handleDownload(document)}>
@@ -351,6 +364,43 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
           </div>
         </CardContent>
       </Card>
+
+      <Dialog open={previewOpen} onOpenChange={(open) => {
+        setPreviewOpen(open);
+        if (!open) setPreviewDoc(null);
+      }}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Preview Document</DialogTitle>
+            <DialogDescription>
+              {previewDoc ? previewDoc.name : ''}
+            </DialogDescription>
+          </DialogHeader>
+
+          {previewDoc ? (
+            canInlinePreview(previewDoc) ? (
+              <div className="w-full" style={{ height: '70vh' }}>
+                <iframe
+                  title="Document preview"
+                  className="w-full h-full rounded-md border"
+                  src={`${API_BASE_URL}${previewDoc.previewUrl}`}
+                />
+              </div>
+            ) : (
+              <div className="text-sm text-gray-700">
+                <p className="mb-3">
+                  Inline preview is only supported for PDF files in the browser.
+                  For DOC/DOCX, please download to view.
+                </p>
+                <Button variant="outline" onClick={() => handleDownload(previewDoc)}>
+                  <Download className="w-4 h-4 mr-2" />
+                  Download
+                </Button>
+              </div>
+            )
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

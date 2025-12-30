@@ -12,6 +12,7 @@ export interface DocumentDTO {
   uploadedAt: string;
   uploadedByEmail?: string | null;
   downloadUrl: string;
+  previewUrl: string;
 }
 
 function buildHeaders(email?: string): HeadersInit {

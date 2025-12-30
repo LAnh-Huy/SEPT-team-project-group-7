@@ -82,4 +82,26 @@ public class DocumentController {
                         "attachment; filename=\"" + document.getOriginalFilename().replace("\"", "") + "\"")
                 .body(resource);
     }
+
+    @GetMapping("/{id}/preview")
+    public ResponseEntity<Resource> preview(@PathVariable("id") Long id) {
+        Document document = documentService.getById(id);
+        Resource resource = documentService.loadAsResource(id);
+
+        String contentType = document.getContentType();
+        MediaType mediaType = MediaType.APPLICATION_OCTET_STREAM;
+        if (contentType != null) {
+            try {
+                mediaType = MediaType.parseMediaType(contentType);
+            } catch (Exception ignored) {
+                mediaType = MediaType.APPLICATION_OCTET_STREAM;
+            }
+        }
+
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + document.getOriginalFilename().replace("\"", "") + "\"")
+                .body(resource);
+    }
 }

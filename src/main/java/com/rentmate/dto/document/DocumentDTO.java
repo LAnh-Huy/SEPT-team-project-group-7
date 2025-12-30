@@ -15,6 +15,7 @@ public class DocumentDTO {
     private LocalDateTime uploadedAt;
     private String uploadedByEmail;
     private String downloadUrl;
+    private String previewUrl;
 
     public static DocumentDTO fromEntity(Document document) {
         DocumentDTO dto = new DocumentDTO();
@@ -27,6 +28,7 @@ public class DocumentDTO {
         dto.uploadedAt = document.getUploadedAt();
         dto.uploadedByEmail = document.getUploadedByEmail();
         dto.downloadUrl = "/api/documents/" + document.getDocumentId() + "/download";
+        dto.previewUrl = "/api/documents/" + document.getDocumentId() + "/preview";
         return dto;
     }
 
@@ -64,5 +66,9 @@ public class DocumentDTO {
 
     public String getDownloadUrl() {
         return downloadUrl;
+    }
+
+    public String getPreviewUrl() {
+        return previewUrl;
     }
 }
