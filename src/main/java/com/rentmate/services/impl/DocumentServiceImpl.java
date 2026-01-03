@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -28,10 +29,11 @@ public class DocumentServiceImpl implements DocumentService {
     private static final long MAX_FILE_SIZE = 10L * 1024L * 1024L; // 10MB
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "doc", "docx");
 
-    // NOTE: In docker-compose dev, ./src is mounted into the container, so this path is writable.
-    private static final String UPLOAD_DIR = "src/main/resources/docs/";
-
     private final DocumentRepository documentRepository;
+
+    // Configurable upload directory; defaults to src/main/resources/docs/
+    @Value("${app.documents.upload-dir:src/main/resources/docs}")
+    private String uploadDir;
 
     public DocumentServiceImpl(DocumentRepository documentRepository) {
         this.documentRepository = documentRepository;
@@ -62,7 +64,7 @@ public class DocumentServiceImpl implements DocumentService {
             throw new IllegalArgumentException("Only PDF, DOC, or DOCX files are allowed");
         }
 
-        Path uploadRoot = Paths.get(UPLOAD_DIR);
+        Path uploadRoot = Paths.get(uploadDir);
         Files.createDirectories(uploadRoot);
 
         String storedFilename = UUID.randomUUID().toString() + "." + extension;
@@ -106,7 +108,7 @@ public class DocumentServiceImpl implements DocumentService {
     public Resource loadAsResource(Long documentId) {
         Document document = getById(documentId);
 
-        Path filePath = Paths.get(UPLOAD_DIR).resolve(document.getStoredFilename()).normalize();
+        Path filePath = Paths.get(uploadDir).resolve(document.getStoredFilename()).normalize();
         Resource resource = new FileSystemResource(filePath);
         if (!resource.exists()) {
             throw new IllegalArgumentException("File not found on disk");
