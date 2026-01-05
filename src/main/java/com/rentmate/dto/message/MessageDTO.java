@@ -1,6 +1,9 @@
 package com.rentmate.dto.message;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
 import com.rentmate.models.Message;
 
@@ -53,6 +56,7 @@ public class MessageDTO {
     private LocalDateTime sentAt;
     private Boolean isResolved;
     private LocalDateTime resolvedAt;
+    private List<MessageAttachmentDTO> attachments = new ArrayList<>();
 
     public MessageDTO() {
     }
@@ -78,6 +82,14 @@ public class MessageDTO {
         dto.setIsRead(message.getIsRead());
         dto.setReadAt(message.getReadAt());
         dto.setSentAt(message.getSentAt());
+
+        // Convert attachments
+        if (message.getAttachments() != null && !message.getAttachments().isEmpty()) {
+            dto.setAttachments(message.getAttachments().stream()
+                    .map(MessageAttachmentDTO::fromEntity)
+                    .collect(Collectors.toList()));
+        }
+
         return dto;
     }
 
@@ -208,6 +220,14 @@ public class MessageDTO {
 
     public void setSentAt(LocalDateTime sentAt) {
         this.sentAt = sentAt;
+    }
+
+    public List<MessageAttachmentDTO> getAttachments() {
+        return attachments;
+    }
+
+    public void setAttachments(List<MessageAttachmentDTO> attachments) {
+        this.attachments = attachments;
     }
 
 }

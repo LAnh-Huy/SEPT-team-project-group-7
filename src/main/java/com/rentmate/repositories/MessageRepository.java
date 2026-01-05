@@ -35,21 +35,36 @@ import com.rentmate.models.Message;
 @Repository
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
-    // Get all messages received by a user, newest first
-    List<Message> findByReceiverUserIdOrderBySentAtDesc(Long receiverId);
+    // Get all messages received by a user, newest first (excluding deleted by receiver)
+    @Query("SELECT m FROM Message m WHERE m.receiver.userId = :receiverId AND (m.deletedByReceiver = false OR m.deletedByReceiver IS NULL) ORDER BY m.sentAt DESC")
+    List<Message> findByReceiverUserIdOrderBySentAtDesc(@Param("receiverId") Long receiverId);
 
-    // Get all messages sent by a user, newest first
-    List<Message> findBySenderUserIdOrderBySentAtDesc(Long senderId);
+    // Get all messages sent by a user, newest first (excluding deleted by sender)
+    @Query("SELECT m FROM Message m WHERE m.sender.userId = :senderId AND (m.deletedBySender = false OR m.deletedBySender IS NULL) ORDER BY m.sentAt DESC")
+    List<Message> findBySenderUserIdOrderBySentAtDesc(@Param("senderId") Long senderId);
 
     /**
      * Find all messages for a user (sent or received), ordered by sent date
-     * descending
+     * descending, excluding messages deleted by that user
      */
-    @Query("SELECT m FROM Message m WHERE m.sender.userId = :userId OR m.receiver.userId = :userId ORDER BY m.sentAt DESC")
+    @Query("SELECT m FROM Message m WHERE "
+            + "(m.sender.userId = :userId AND (m.deletedBySender = false OR m.deletedBySender IS NULL)) OR "
+            + "(m.receiver.userId = :userId AND (m.deletedByReceiver = false OR m.deletedByReceiver IS NULL)) "
+            + "ORDER BY m.sentAt DESC")
     List<Message> findAllByUserId(@Param("userId") Long userId);
 
     /**
-     * Find conversation between two users, ordered by sent date ascending
+     * Find conversation between two users, ordered by sent date ascending,
+     * excluding messages deleted by the requesting user
+     */
+    @Query("SELECT m FROM Message m WHERE "
+            + "((m.sender.userId = :userId1 AND m.receiver.userId = :userId2 AND (m.deletedBySender = false OR m.deletedBySender IS NULL)) OR "
+            + "(m.sender.userId = :userId2 AND m.receiver.userId = :userId1 AND (m.deletedByReceiver = false OR m.deletedByReceiver IS NULL))) "
+            + "ORDER BY m.sentAt ASC")
+    List<Message> findConversationForUser(@Param("userId1") Long userId1, @Param("userId2") Long userId2);
+
+    /**
+     * Find conversation between two users (all messages, for internal use)
      */
     @Query("SELECT m FROM Message m WHERE "
             + "(m.sender.userId = :userId1 AND m.receiver.userId = :userId2) OR "
@@ -58,14 +73,16 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     List<Message> findConversation(@Param("userId1") Long userId1, @Param("userId2") Long userId2);
 
     /**
-     * Find unread messages for a user
+     * Find unread messages for a user (excluding deleted by receiver)
      */
-    List<Message> findByReceiverUserIdAndIsReadFalseOrderBySentAtDesc(Long receiverId);
+    @Query("SELECT m FROM Message m WHERE m.receiver.userId = :receiverId AND m.isRead = false AND (m.deletedByReceiver = false OR m.deletedByReceiver IS NULL) ORDER BY m.sentAt DESC")
+    List<Message> findByReceiverUserIdAndIsReadFalseOrderBySentAtDesc(@Param("receiverId") Long receiverId);
 
     /**
-     * Count unread messages for a user
+     * Count unread messages for a user (excluding deleted by receiver)
      */
-    long countByReceiverUserIdAndIsReadFalse(Long receiverId);
+    @Query("SELECT COUNT(m) FROM Message m WHERE m.receiver.userId = :receiverId AND m.isRead = false AND (m.deletedByReceiver = false OR m.deletedByReceiver IS NULL)")
+    long countByReceiverUserIdAndIsReadFalse(@Param("receiverId") Long receiverId);
 
     /**
      * Find messages related to a specific property
@@ -73,10 +90,13 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     List<Message> findByPropertyPropertyIdOrderBySentAtDesc(Long propertyId);
 
     /**
-     * Get distinct users that a user has conversations with
+     * Get distinct users that a user has conversations with (excluding fully
+     * deleted conversations)
      */
     @Query("SELECT DISTINCT CASE WHEN m.sender.userId = :userId THEN m.receiver ELSE m.sender END "
-            + "FROM Message m WHERE m.sender.userId = :userId OR m.receiver.userId = :userId")
+            + "FROM Message m WHERE "
+            + "(m.sender.userId = :userId AND (m.deletedBySender = false OR m.deletedBySender IS NULL)) OR "
+            + "(m.receiver.userId = :userId AND (m.deletedByReceiver = false OR m.deletedByReceiver IS NULL))")
     List<com.rentmate.models.User> findConversationPartners(@Param("userId") Long userId);
 
     /**
@@ -89,7 +109,8 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
             + "        GREATEST(sender_id, receiver_id) as user2, "
             + "        MAX(sent_at) as max_sent_at "
             + "    FROM messages "
-            + "    WHERE sender_id = :userId OR receiver_id = :userId "
+            + "    WHERE (sender_id = :userId AND (deleted_by_sender = 0 OR deleted_by_sender IS NULL)) "
+            + "       OR (receiver_id = :userId AND (deleted_by_receiver = 0 OR deleted_by_receiver IS NULL)) "
             + "    GROUP BY LEAST(sender_id, receiver_id), GREATEST(sender_id, receiver_id)"
             + ") latest ON "
             + "    LEAST(m.sender_id, m.receiver_id) = latest.user1 AND "
@@ -100,9 +121,13 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     List<Message> findLatestMessagesPerConversation(@Param("userId") Long userId);
 
     /**
-     * Find messages with pagination for lazy loading (ordered oldest to newest)
+     * Find messages with pagination for lazy loading (ordered oldest to
+     * newest), excluding deleted
      */
-    @Query("SELECT m FROM Message m WHERE m.sender.userId = :userId1 OR m.receiver.userId = :userId2 ORDER BY m.sentAt ASC")
+    @Query("SELECT m FROM Message m WHERE "
+            + "(m.sender.userId = :userId1 AND (m.deletedBySender = false OR m.deletedBySender IS NULL)) OR "
+            + "(m.receiver.userId = :userId2 AND (m.deletedByReceiver = false OR m.deletedByReceiver IS NULL)) "
+            + "ORDER BY m.sentAt ASC")
     List<Message> findByReceiverUserIdOrSenderUserIdOrderBySentAtAsc(
             @Param("userId1") Long userId1,
             @Param("userId2") Long userId2,

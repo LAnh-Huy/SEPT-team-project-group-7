@@ -6,6 +6,7 @@ import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,11 +16,14 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.rentmate.dto.message.ConversationDTO;
 import com.rentmate.dto.message.MessageDTO;
 import com.rentmate.dto.message.SendMessageRequest;
+import com.rentmate.services.FileUploadService;
 import com.rentmate.services.MessageService;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -49,10 +53,12 @@ import jakarta.persistence.EntityNotFoundException;
 public class MessageController {
 
     private final MessageService messageService;
+    private final FileUploadService fileUploadService;
 
     @Autowired
-    public MessageController(MessageService messageService) {
+    public MessageController(MessageService messageService, FileUploadService fileUploadService) {
         this.messageService = messageService;
+        this.fileUploadService = fileUploadService;
     }
 
     // Send a new message from one user to another.
@@ -66,6 +72,47 @@ public class MessageController {
             return ResponseEntity.status(HttpStatus.CREATED).body(message);
         } catch (EntityNotFoundException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(errorResponse("Failed to send message: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Send a new message with file attachments (multipart form data). POST
+     * /api/messages/with-attachments?senderEmail={email}
+     */
+    @PostMapping(value = "/with-attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> sendMessageWithAttachments(
+            @RequestParam String senderEmail,
+            @RequestParam String receiverEmail,
+            @RequestParam String subject,
+            @RequestParam String messageBody,
+            @RequestParam(required = false) Long propertyId,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        try {
+            // Create the message request
+            SendMessageRequest request = new SendMessageRequest();
+            request.setReceiverEmail(receiverEmail);
+            request.setSubject(subject);
+            request.setMessageBody(messageBody);
+            request.setPropertyId(propertyId);
+
+            // Send the message first
+            MessageDTO message = messageService.sendMessage(senderEmail, request);
+
+            // Upload attachments if provided
+            if (files != null && !files.isEmpty()) {
+                fileUploadService.uploadMessageAttachments(files, message.getMessageId());
+                // Refresh message to include attachments
+                message = messageService.getMessageById(message.getMessageId());
+            }
+
+            return ResponseEntity.status(HttpStatus.CREATED).body(message);
+        } catch (EntityNotFoundException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(errorResponse(e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(errorResponse("Failed to send message: " + e.getMessage()));

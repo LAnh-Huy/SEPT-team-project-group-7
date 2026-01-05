@@ -211,12 +211,32 @@ CREATE TABLE IF NOT EXISTS messages (
     is_read BOOLEAN DEFAULT FALSE,
     read_at TIMESTAMP NULL,
     sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    deleted_by_sender BOOLEAN DEFAULT FALSE,
+    deleted_by_receiver BOOLEAN DEFAULT FALSE,
     
     CONSTRAINT fk_message_sender FOREIGN KEY (sender_id) REFERENCES users(user_id),
     CONSTRAINT fk_message_receiver FOREIGN KEY (receiver_id) REFERENCES users(user_id),
     CONSTRAINT fk_message_property FOREIGN KEY (property_id) REFERENCES properties(property_id),
     INDEX idx_message_receiver (receiver_id, is_read),
     INDEX idx_message_conversation (sender_id, receiver_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===============================================================================
+-- TABLE 8.1: message_attachments
+-- ===============================================================================
+-- Purpose: Store file attachments for messages (images and documents)
+
+CREATE TABLE IF NOT EXISTS message_attachments (
+    attachment_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    message_id BIGINT NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(500) NOT NULL,
+    file_type VARCHAR(100) NOT NULL,
+    file_size BIGINT NOT NULL,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT fk_attachment_message FOREIGN KEY (message_id) REFERENCES messages(message_id) ON DELETE CASCADE,
+    INDEX idx_attachment_message (message_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================

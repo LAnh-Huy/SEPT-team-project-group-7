@@ -172,6 +172,20 @@ export interface RegisterRequest {
 }
 
 /**
+ * Message attachment DTO from backend.
+ */
+export interface MessageAttachmentDTO {
+  attachmentId: number;
+  messageId: number;
+  fileName: string;
+  filePath: string;
+  fileType: string;
+  fileSize: number;
+  uploadedAt: string;
+  isImage: boolean;
+}
+
+/**
  * Message DTO from backend.
  */
 export interface MessageDTO {
@@ -191,6 +205,7 @@ export interface MessageDTO {
   isRead: boolean;
   readAt?: string;
   sentAt: string;
+  attachments?: MessageAttachmentDTO[];
 }
 
 /**
@@ -580,6 +595,95 @@ export const api = {
      */
     delete: async (messageId: number, email: string): Promise<{ message: string }> => {
       return fetchApi<{ message: string }>(`${ENDPOINTS.messages.delete(messageId)}?email=${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+      });
+    },
+
+    /**
+     * Send a message with file attachments.
+     * Uses multipart/form-data to upload files along with message.
+     * @param senderEmail - Email of the sender
+     * @param receiverEmail - Email of the receiver
+     * @param subject - Message subject
+     * @param messageBody - Message body
+     * @param files - Optional array of files to attach
+     * @param propertyId - Optional property ID for context
+     */
+    sendWithAttachments: async (
+      senderEmail: string,
+      receiverEmail: string,
+      subject: string,
+      messageBody: string,
+      files?: File[],
+      propertyId?: number
+    ): Promise<MessageDTO> => {
+      const formData = new FormData();
+      formData.append('senderEmail', senderEmail);
+      formData.append('receiverEmail', receiverEmail);
+      formData.append('subject', subject);
+      formData.append('messageBody', messageBody);
+      if (propertyId) {
+        formData.append('propertyId', propertyId.toString());
+      }
+      if (files && files.length > 0) {
+        files.forEach(file => {
+          formData.append('files', file);
+        });
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/messages/with-attachments`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || error.error || 'Failed to send message');
+      }
+
+      return response.json();
+    },
+
+    /**
+     * Upload attachments to an existing message.
+     * @param messageId - The message ID to attach files to
+     * @param files - Array of files to upload
+     */
+    uploadAttachments: async (messageId: number, files: File[]): Promise<{ success: boolean; attachments: MessageAttachmentDTO[] }> => {
+      const formData = new FormData();
+      files.forEach(file => {
+        formData.append('files', file);
+      });
+
+      const response = await fetch(`${API_BASE_URL}/api/uploads/messages/${messageId}`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || error.error || 'Failed to upload attachments');
+      }
+
+      return response.json();
+    },
+
+    /**
+     * Get attachments for a message.
+     * @param messageId - The message ID
+     */
+    getAttachments: async (messageId: number): Promise<MessageAttachmentDTO[]> => {
+      return fetchApi<MessageAttachmentDTO[]>(`/api/uploads/attachments/message/${messageId}`);
+    },
+
+    /**
+     * Delete an attachment.
+     * @param attachmentId - The attachment ID to delete
+     */
+    deleteAttachment: async (attachmentId: number): Promise<{ success: boolean; message: string }> => {
+      return fetchApi<{ success: boolean; message: string }>(`/api/uploads/attachments/${attachmentId}`, {
         method: 'DELETE',
       });
     },

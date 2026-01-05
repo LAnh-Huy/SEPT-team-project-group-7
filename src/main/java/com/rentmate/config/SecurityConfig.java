@@ -96,6 +96,10 @@ public class SecurityConfig {
                 // This is different from traditional web apps that use session cookies.
                 .sessionManagement(session
                         -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                // Allow iframes from same origin (needed for PDF preview)
+                .headers(headers -> headers
+                .frameOptions(frameOptions -> frameOptions.sameOrigin())
                 );
 
         // Future: Add JWT filter here to check tokens on protected endpoints
