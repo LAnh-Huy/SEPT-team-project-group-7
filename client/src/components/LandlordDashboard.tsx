@@ -3,12 +3,13 @@ import { User } from '../App';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus, Loader2 } from 'lucide-react';
+import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus, Loader2, Wrench } from 'lucide-react';
 import { PropertyManagement } from './landlord/PropertyManagement';
+import { LandlordMaintenance } from './landlord/LandlordMaintenance';
 import { PaymentHistory } from './PaymentHistory';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
-import { mockPayments, mockMaintenanceRequests } from '../lib/mockData';
+import { mockPayments } from '../lib/mockData';
 import { api, PropertyDTO } from '../lib/api';
 
 interface LandlordDashboardProps {
@@ -20,28 +21,32 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingMaintenance, setPendingMaintenance] = useState(0);
   
   // Fetch landlord's properties from API
   useEffect(() => {
-    const fetchProperties = async () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
-        const data = await api.properties.getMyProperties(user.email);
-        setProperties(data);
+        const [propertiesData, maintenanceCount] = await Promise.all([
+          api.properties.getMyProperties(user.email),
+          api.maintenance.getLandlordPendingCount(user.email).catch(() => ({ pendingCount: 0 }))
+        ]);
+        setProperties(propertiesData);
+        setPendingMaintenance(maintenanceCount.pendingCount);
       } catch (err) {
-        console.error('Error fetching properties:', err);
+        console.error('Error fetching data:', err);
       } finally {
         setLoading(false);
       }
     };
-    fetchProperties();
+    fetchData();
   }, [user.email]);
   
   // Calculate stats from real data
   const totalProperties = properties.length;
   const availableProperties = properties.filter(p => p.availabilityStatus === 'AVAILABLE').length;
   const monthlyRevenue = properties.reduce((sum, p) => sum + p.monthlyRent, 0);
-  const pendingMaintenance = mockMaintenanceRequests.filter(r => r.status !== 'completed').length;
 
   // Helper to get full image URL - prepends backend URL for relative paths
   const getImageUrl = (url: string | null | undefined): string => {
@@ -79,7 +84,7 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-5 mb-8">
+          <TabsList className="grid w-full grid-cols-6 mb-8">
             <TabsTrigger value="overview">
               <Home className="w-4 h-4 mr-2" />
               Overview
@@ -87,6 +92,15 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
             <TabsTrigger value="properties">
               <Building2 className="w-4 h-4 mr-2" />
               Properties
+            </TabsTrigger>
+            <TabsTrigger value="maintenance">
+              <Wrench className="w-4 h-4 mr-2" />
+              Maintenance
+              {pendingMaintenance > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 text-xs bg-orange-500 text-white rounded-full">
+                  {pendingMaintenance}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger value="payments">
               <DollarSign className="w-4 h-4 mr-2" />
@@ -145,7 +159,19 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
                 </CardHeader>
                 <CardContent>
                   <p className="text-3xl">{pendingMaintenance}</p>
-                  <p className="text-xs text-orange-600 mt-2">Needs attention</p>
+                  <p className="text-xs text-orange-600 mt-2">
+                    {pendingMaintenance > 0 ? (
+                      <Button 
+                        variant="link" 
+                        className="p-0 h-auto text-xs text-orange-600"
+                        onClick={() => setActiveTab('maintenance')}
+                      >
+                        View requests →
+                      </Button>
+                    ) : (
+                      'No pending issues'
+                    )}
+                  </p>
                 </CardContent>
               </Card>
             </div>
@@ -234,6 +260,11 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
           {/* Properties Tab */}
           <TabsContent value="properties">
             <PropertyManagement landlordId={user.id} userEmail={user.email} />
+          </TabsContent>
+
+          {/* Maintenance Tab */}
+          <TabsContent value="maintenance">
+            <LandlordMaintenance userEmail={user.email} />
           </TabsContent>
 
           {/* Payments Tab */}

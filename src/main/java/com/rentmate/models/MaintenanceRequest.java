@@ -1,21 +1,28 @@
 package com.rentmate.models;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import com.rentmate.enums.AttentionLevel;
+import com.rentmate.enums.MaintenanceCategory;
 import com.rentmate.enums.ProgressStatus;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
 
 // Database model for maintenance requests.
 // Tenants use this to report issues with their rental property (broken appliances, leaks, etc.).
@@ -41,43 +48,97 @@ import lombok.Setter;
 // - MaintenanceRequestController.java (API endpoints)
 // - MaintenanceRequestService.java (business logic)
 @Entity
-@Table(name = "maintenancerequests")
+@Table(name = "maintenance_requests")
 @Getter
 @Setter
 @NoArgsConstructor
 public class MaintenanceRequest {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.TABLE)
-    private Long Id;
-    private String title;
-    private String description;
-    private LocalDate creationDate;
-    @ManyToOne
-    @JoinColumn(name = "property_id")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "request_id")
+    private Long requestId;
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "property_id", nullable = false)
     private Property property;
-    private ProgressStatus progressStatus;
-    private AttentionLevel attentionLevel;
-
-    @OneToOne
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "tenant_id", nullable = false)
     private User tenant;
-    @OneToOne
-    private User propertyManager;
-    @OneToOne
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "landlord_id", nullable = false)
     private User landlord;
-
-    public MaintenanceRequest(Long id, String title, String description, LocalDate creationDate, Property property,
-            ProgressStatus progressStatus, AttentionLevel attentionLevel, User tenant, User propertyManager,
-            User landlord) {
-        Id = id;
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_to")
+    private User assignedTo;
+    
+    @Column(nullable = false, length = 255)
+    private String title;
+    
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String description;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private AttentionLevel priority = AttentionLevel.MEDIUM;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(length = 50)
+    private MaintenanceCategory category;
+    
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ProgressStatus status = ProgressStatus.SUBMITTED;
+    
+    @Column(name = "submitted_date", updatable = false)
+    private LocalDateTime submittedDate;
+    
+    @Column(name = "started_date")
+    private LocalDateTime startedDate;
+    
+    @Column(name = "completed_date")
+    private LocalDateTime completedDate;
+    
+    @Column(columnDefinition = "TEXT")
+    private String notes;
+    
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+    
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+    
+    @PrePersist
+    protected void onCreate() {
+        createdAt = LocalDateTime.now();
+        updatedAt = LocalDateTime.now();
+        submittedDate = LocalDateTime.now();
+        if (status == null) {
+            status = ProgressStatus.SUBMITTED;
+        }
+        if (priority == null) {
+            priority = AttentionLevel.MEDIUM;
+        }
+    }
+    
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+    
+    public MaintenanceRequest(Property property, User tenant, User landlord, 
+                              String title, String description, 
+                              AttentionLevel priority, MaintenanceCategory category) {
+        this.property = property;
+        this.tenant = tenant;
+        this.landlord = landlord;
         this.title = title;
         this.description = description;
-        this.creationDate = creationDate;
-        this.property = property;
-        this.progressStatus = progressStatus;
-        this.attentionLevel = attentionLevel;
-        this.tenant = tenant;
-        this.propertyManager = propertyManager;
-        this.landlord = landlord;
+        this.priority = priority;
+        this.category = category;
+        this.status = ProgressStatus.SUBMITTED;
     }
 }
