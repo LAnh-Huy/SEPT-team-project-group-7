@@ -30,10 +30,10 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
         setLoading(true);
         const [propertiesData, maintenanceCount] = await Promise.all([
           api.properties.getMyProperties(user.email),
-          api.maintenance.getLandlordPendingCount(user.email).catch(() => ({ pendingCount: 0 }))
+          api.maintenance.getPendingCount(user.email).catch(() => ({ count: 0, pendingCount: 0 }))
         ]);
         setProperties(propertiesData);
-        setPendingMaintenance(maintenanceCount.pendingCount);
+        setPendingMaintenance(maintenanceCount.pendingCount || maintenanceCount.count || 0);
       } catch (err) {
         console.error('Error fetching data:', err);
       } finally {

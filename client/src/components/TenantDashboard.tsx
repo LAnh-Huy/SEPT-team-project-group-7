@@ -33,7 +33,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
   useEffect(() => {
     const fetchMaintenanceCount = async () => {
       try {
-        const requests = await api.maintenance.getMyRequests(user.email);
+        const requests = await api.maintenance.getTenantRequests(user.email);
         const pending = requests.filter(r => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
         setPendingMaintenanceCount(pending);
       } catch (err) {

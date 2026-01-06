@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS payments (
     tenant_id BIGINT NOT NULL,
     landlord_id BIGINT NOT NULL,
     payment_amount DECIMAL(10,2) NOT NULL,
-    payment_date DATE NOT NULL,
+    payment_date DATE,
     payment_due_date DATE NOT NULL,
     payment_method ENUM('CASH', 'BANK_TRANSFER', 'CREDIT_CARD', 'CHECK', 'OTHER'),
     payment_status ENUM('PAID', 'PENDING', 'LATE', 'FAILED') DEFAULT 'PENDING',
@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS payments (
     notes TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    proof_of_payment_url VARCHAR(512),
     
     CONSTRAINT fk_payment_lease FOREIGN KEY (lease_id) REFERENCES lease_agreements(lease_id),
     CONSTRAINT fk_payment_tenant FOREIGN KEY (tenant_id) REFERENCES users(user_id),
@@ -179,6 +180,31 @@ CREATE TABLE IF NOT EXISTS maintenance_requests (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
+-- TABLE 5.5: maintenance_reminders
+-- ===============================================================================
+-- Purpose: Store reminders for maintenance requests
+
+CREATE TABLE IF NOT EXISTS maintenance_reminders (
+    reminder_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    created_by BIGINT NOT NULL,
+    request_id BIGINT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT,
+    reminder_date TIMESTAMP NOT NULL,
+    is_sent BOOLEAN DEFAULT FALSE,
+    sent_at TIMESTAMP NULL,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    
+    CONSTRAINT fk_reminder_user FOREIGN KEY (created_by) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_reminder_request FOREIGN KEY (request_id) REFERENCES maintenance_requests(request_id) ON DELETE SET NULL,
+    INDEX idx_reminder_user (created_by),
+    INDEX idx_reminder_active (is_active, is_sent, reminder_date),
+    INDEX idx_reminder_request (request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===============================================================================
 -- TABLE 7: maintenance_images
 -- ===============================================================================
 -- Purpose: Store images attached to maintenance requests
@@ -205,12 +231,13 @@ CREATE TABLE IF NOT EXISTS messages (
     message_id BIGINT PRIMARY KEY AUTO_INCREMENT,
     sender_id BIGINT NOT NULL,
     receiver_id BIGINT NOT NULL,
-    property_id BIGINT NULL,
+    property_id BIGINT NULL COMMENT 'Optional context',
     subject VARCHAR(255) NOT NULL,
     message_body TEXT NOT NULL,
     is_read BOOLEAN DEFAULT FALSE,
     read_at TIMESTAMP NULL,
     sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    has_attachment BOOLEAN DEFAULT FALSE,
     deleted_by_sender BOOLEAN DEFAULT FALSE,
     deleted_by_receiver BOOLEAN DEFAULT FALSE,
     
@@ -236,7 +263,27 @@ CREATE TABLE IF NOT EXISTS message_attachments (
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     
     CONSTRAINT fk_attachment_message FOREIGN KEY (message_id) REFERENCES messages(message_id) ON DELETE CASCADE,
-    INDEX idx_attachment_message (message_id)
+    INDEX idx_message_attachments (message_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===============================================================================
+-- TABLE 8.2: message_notifications
+-- ===============================================================================
+-- Purpose: Store notification records for messages
+
+CREATE TABLE IF NOT EXISTS message_notifications (
+    notification_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    message_id BIGINT NOT NULL,
+    notification_type ENUM('IN_APP', 'EMAIL') NOT NULL,
+    is_sent BOOLEAN DEFAULT FALSE,
+    sent_at TIMESTAMP NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT fk_msg_notification_user FOREIGN KEY (user_id) REFERENCES users(user_id),
+    CONSTRAINT fk_msg_notification_message FOREIGN KEY (message_id) REFERENCES messages(message_id) ON DELETE CASCADE,
+    INDEX idx_notification_user (user_id, is_sent),
+    INDEX idx_notification_message (message_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
@@ -287,10 +334,11 @@ CREATE TABLE IF NOT EXISTS property_amenities (
 CREATE TABLE IF NOT EXISTS notifications (
     notification_id BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id BIGINT NOT NULL,
-    notification_type ENUM('PAYMENT_DUE', 'PAYMENT_RECEIVED', 'MAINTENANCE_UPDATE', 'MESSAGE', 'LEASE_EXPIRING', 'OTHER'),
+    notification_type VARCHAR(50) NOT NULL,
     title VARCHAR(255) NOT NULL,
     message TEXT NOT NULL,
     related_id BIGINT,
+    related_type VARCHAR(100),
     is_read BOOLEAN DEFAULT FALSE,
     read_at TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
