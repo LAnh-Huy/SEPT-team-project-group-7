@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { User } from '../constants/user';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
@@ -6,10 +6,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Home, MessageSquare, Wrench, FileText, CreditCard, LogOut, Search } from 'lucide-react';
 import { PropertySearch } from './PropertySearch';
 import { PaymentHistory } from './PaymentHistory';
-import { MaintenanceRequestForm } from './MaintenanceRequestForm';
+import { TenantMaintenance } from './tenant/TenantMaintenance';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
-import { mockPayments, mockMaintenanceRequests, mockProperties } from '../lib/mockData';
+import { mockPayments, mockProperties } from '../lib/mockData';
+import { api } from '../lib/api';
 
 // Logo import - file at src/styles/RentMateLogo.png
 import RentMateLogo from '../styles/RentMateLogo.png';
@@ -21,13 +22,26 @@ interface TenantDashboardProps {
 
 export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
+  const [pendingMaintenanceCount, setPendingMaintenanceCount] = useState(0);
 
   const currentProperty = mockProperties[0];
   const tenantPayments = mockPayments;
-  const tenantRequests = mockMaintenanceRequests.filter(r => r.tenantId === 't1');
 
   const nextPayment = tenantPayments.find(p => p.status === 'pending');
-  const pendingRequests = tenantRequests.filter(r => r.status !== 'completed').length;
+
+  // Fetch pending maintenance count
+  useEffect(() => {
+    const fetchMaintenanceCount = async () => {
+      try {
+        const requests = await api.maintenance.getTenantRequests(user.email);
+        const pending = requests.filter(r => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
+        setPendingMaintenanceCount(pending);
+      } catch (err) {
+        console.error('Error fetching maintenance count:', err);
+      }
+    };
+    fetchMaintenanceCount();
+  }, [user.email]);
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#F9F8F6' }}>
@@ -145,7 +159,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                   <CardDescription>Open requests</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-2xl">{pendingRequests}</p>
+                  <p className="text-2xl">{pendingMaintenanceCount}</p>
                   <p className="text-sm text-gray-600 mt-2">Active requests</p>
                   <Button
                     className="mt-4 w-full"
@@ -215,7 +229,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
             <PaymentHistory payments={tenantPayments} userRole="tenant" />
           </TabsContent>
           <TabsContent value="maintenance">
-            <MaintenanceRequestForm requests={tenantRequests} userRole="tenant" />
+            <TenantMaintenance userEmail={user.email} />
           </TabsContent>
           <TabsContent value="messages">
             <MessagingCenter userEmail={user.email} userRole="tenant" />

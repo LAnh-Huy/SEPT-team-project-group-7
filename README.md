@@ -29,6 +29,7 @@
 ### 1. Start MySQL Database (Port 3306)
 ```powershell
 net start MySQL80
+Run SOURCE src/main/resources/db/schema.sql;
 ```
 
 ### 2. Start Backend (Port 8080)

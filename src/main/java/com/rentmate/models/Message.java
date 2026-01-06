@@ -1,7 +1,10 @@
 package com.rentmate.models;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -10,6 +13,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
@@ -75,6 +79,15 @@ public class Message {
 
     @Column(name = "sent_at", updatable = false)
     private LocalDateTime sentAt;
+
+    @Column(name = "deleted_by_sender")
+    private Boolean deletedBySender = false;
+
+    @Column(name = "deleted_by_receiver")
+    private Boolean deletedByReceiver = false;
+
+    @OneToMany(mappedBy = "message", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<MessageAttachment> attachments = new ArrayList<>();
 
     public Message() {
     }
@@ -162,6 +175,40 @@ public class Message {
 
     public void setSentAt(LocalDateTime sentAt) {
         this.sentAt = sentAt;
+    }
+
+    public Boolean getDeletedBySender() {
+        return deletedBySender;
+    }
+
+    public void setDeletedBySender(Boolean deletedBySender) {
+        this.deletedBySender = deletedBySender;
+    }
+
+    public Boolean getDeletedByReceiver() {
+        return deletedByReceiver;
+    }
+
+    public void setDeletedByReceiver(Boolean deletedByReceiver) {
+        this.deletedByReceiver = deletedByReceiver;
+    }
+
+    public List<MessageAttachment> getAttachments() {
+        return attachments;
+    }
+
+    public void setAttachments(List<MessageAttachment> attachments) {
+        this.attachments = attachments;
+    }
+
+    public void addAttachment(MessageAttachment attachment) {
+        attachments.add(attachment);
+        attachment.setMessage(this);
+    }
+
+    public void removeAttachment(MessageAttachment attachment) {
+        attachments.remove(attachment);
+        attachment.setMessage(null);
     }
 
 }

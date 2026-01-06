@@ -129,7 +129,7 @@ public class MessageServiceImpl implements MessageService {
     public List<MessageDTO> getConversation(String email, String partnerEmail) {
         User user = getUserByEmail(email);
         User partner = getUserByEmail(partnerEmail);
-        return messageRepository.findConversation(user.getUserId(), partner.getUserId())
+        return messageRepository.findConversationForUser(user.getUserId(), partner.getUserId())
                 .stream()
                 .map(MessageDTO::fromEntity)
                 .collect(Collectors.toList());
@@ -258,13 +258,41 @@ public class MessageServiceImpl implements MessageService {
         Message message = messageRepository.findById(messageId)
                 .orElseThrow(() -> new EntityNotFoundException("Message not found with ID: " + messageId));
 
+        boolean isSender = message.getSender().getUserId().equals(user.getUserId());
+        boolean isReceiver = message.getReceiver().getUserId().equals(user.getUserId());
+
         // Only sender or receiver can delete
-        if (!message.getSender().getUserId().equals(user.getUserId())
-                && !message.getReceiver().getUserId().equals(user.getUserId())) {
+        if (!isSender && !isReceiver) {
             throw new IllegalArgumentException("You are not authorized to delete this message");
         }
 
-        messageRepository.delete(message);
+        // Soft delete based on who is deleting
+        if (isSender) {
+            message.setDeletedBySender(true);
+        }
+        if (isReceiver) {
+            message.setDeletedByReceiver(true);
+        }
+
+        // If both parties have deleted, permanently delete the message and attachments
+        if (Boolean.TRUE.equals(message.getDeletedBySender()) && Boolean.TRUE.equals(message.getDeletedByReceiver())) {
+            // Attachments will be deleted via cascade (orphanRemoval = true)
+            // Also delete the physical files
+            if (message.getAttachments() != null && !message.getAttachments().isEmpty()) {
+                for (var attachment : message.getAttachments()) {
+                    try {
+                        java.nio.file.Path filePath = java.nio.file.Paths.get("src/main/resources" + attachment.getFilePath());
+                        java.nio.file.Files.deleteIfExists(filePath);
+                    } catch (Exception e) {
+                        // Log but don't fail the operation
+                        System.err.println("Failed to delete attachment file: " + attachment.getFilePath());
+                    }
+                }
+            }
+            messageRepository.delete(message);
+        } else {
+            messageRepository.save(message);
+        }
     }
 
     /**
