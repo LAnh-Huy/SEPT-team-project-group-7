@@ -10,7 +10,7 @@ import {
   Plus, Wrench, Clock, CheckCircle, XCircle, AlertTriangle, 
   Eye, Loader2, Home, Upload, X, Image as ImageIcon
 } from 'lucide-react';
-import { api, MaintenanceRequestDTO, MaintenanceImageDTO } from '../../lib/api';
+import { api, MaintenanceRequestDTO, MaintenanceImageDTO, RentedPropertyDTO } from '../../lib/api';
 
 interface TenantMaintenanceProps {
   userEmail: string;
@@ -20,6 +20,10 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
   const [requests, setRequests] = useState<MaintenanceRequestDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Rented properties for dropdown
+  const [rentedProperties, setRentedProperties] = useState<RentedPropertyDTO[]>([]);
+  const [loadingProperties, setLoadingProperties] = useState(true);
   
   // Create dialog state
   const [showCreateDialog, setShowCreateDialog] = useState(false);
@@ -58,8 +62,22 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
     }
   };
 
+  // Fetch rented properties for dropdown
+  const fetchRentedProperties = async () => {
+    try {
+      setLoadingProperties(true);
+      const properties = await api.properties.getRentedProperties(userEmail);
+      setRentedProperties(properties);
+    } catch (err) {
+      console.error('Error fetching rented properties:', err);
+    } finally {
+      setLoadingProperties(false);
+    }
+  };
+
   useEffect(() => {
     fetchRequests();
+    fetchRentedProperties();
   }, [userEmail]);
 
   // Calculate stats
@@ -288,7 +306,7 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
           ) : (
             <div className="space-y-4">
               {requests
-                .sort((a, b) => new Date(b.submittedDate).getTime() - new Date(a.submittedDate).getTime())
+                .sort((a, b) => new Date(b.submittedDate || 0).getTime() - new Date(a.submittedDate || 0).getTime())
                 .map(request => (
                   <div
                     key={request.requestId}
@@ -307,7 +325,7 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
                             <Home className="w-3 h-3" />
                             {request.propertyName || `Property #${request.propertyId}`}
                           </span>
-                          <span>Submitted: {formatDate(request.submittedDate)}</span>
+                          <span>Submitted: {request.submittedDate ? formatDate(request.submittedDate) : 'N/A'}</span>
                           {request.category && <span>Category: {request.category}</span>}
                         </div>
                       </div>
@@ -343,15 +361,38 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
           
           <div className="space-y-4 mt-4">
             <div>
-              <label className="text-sm font-medium">Property ID *</label>
-              <Input
-                type="number"
-                value={newRequest.propertyId || ''}
-                onChange={(e) => setNewRequest({...newRequest, propertyId: parseInt(e.target.value) || 0})}
-                placeholder="Enter your property ID"
-                className="mt-1"
-              />
-              <p className="text-xs text-gray-500 mt-1">Contact your landlord if you don't know your property ID</p>
+              <label className="text-sm font-medium">Property *</label>
+              {loadingProperties ? (
+                <div className="flex items-center gap-2 mt-1 text-gray-500">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span className="text-sm">Loading properties...</span>
+                </div>
+              ) : rentedProperties.length === 0 ? (
+                <div className="mt-1 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                  <p className="text-sm text-yellow-700">
+                    No rented properties found. You need an active lease to submit maintenance requests.
+                  </p>
+                </div>
+              ) : (
+                <Select 
+                  value={newRequest.propertyId ? String(newRequest.propertyId) : ""} 
+                  onValueChange={(value) => setNewRequest({...newRequest, propertyId: parseInt(value)})}
+                >
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Select a property..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rentedProperties.map((property) => (
+                      <SelectItem key={property.propertyId} value={String(property.propertyId)}>
+                        <div className="flex flex-col items-start py-1">
+                          <span className="font-medium text-sm">{property.propertyName}</span>
+                          <span className="text-xs text-gray-500">{property.address}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             <div>
@@ -515,7 +556,7 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
                 </div>
                 <div>
                   <p className="text-gray-500">Submitted</p>
-                  <p className="font-medium">{formatDate(selectedRequest.submittedDate)}</p>
+                  <p className="font-medium">{selectedRequest.submittedDate ? formatDate(selectedRequest.submittedDate) : 'N/A'}</p>
                 </div>
                 {selectedRequest.startedDate && (
                   <div>

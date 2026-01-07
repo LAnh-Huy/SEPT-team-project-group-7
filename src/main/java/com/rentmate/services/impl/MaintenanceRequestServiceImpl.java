@@ -35,6 +35,34 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
     @Autowired
     private NotificationService notificationService;
     
+    /**
+     * Helper method to enrich DTO with property manager info from the property.
+     * This adds the property's assigned property manager details to the DTO.
+     */
+    private MaintenanceRequestDTO enrichWithPropertyManager(MaintenanceRequestDTO dto, MaintenanceRequest request) {
+        if (dto == null || request == null || request.getProperty() == null) {
+            return dto;
+        }
+        
+        Long propertyManagerId = request.getProperty().getPropertyManagerId();
+        if (propertyManagerId != null) {
+            userRepository.findById(propertyManagerId).ifPresent(pm -> {
+                dto.setPropertyManagerId(pm.getUserId());
+                dto.setPropertyManagerName(pm.getFirstName() + " " + pm.getLastName());
+                dto.setPropertyManagerEmail(pm.getEmail());
+            });
+        }
+        return dto;
+    }
+    
+    /**
+     * Convert entity to DTO and enrich with property manager info.
+     */
+    private MaintenanceRequestDTO toEnrichedDTO(MaintenanceRequest request) {
+        MaintenanceRequestDTO dto = MaintenanceRequestDTO.fromEntity(request);
+        return enrichWithPropertyManager(dto, request);
+    }
+    
     @Override
     public MaintenanceRequestDTO createRequest(String tenantEmail, CreateMaintenanceRequestDTO request) {
         User tenant = userRepository.findByEmail(tenantEmail)
@@ -78,14 +106,14 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         // Notify landlord about new maintenance request
         notificationService.notifyNewMaintenanceRequest(saved.getRequestId());
         
-        return MaintenanceRequestDTO.fromEntity(saved);
+        return toEnrichedDTO(saved);
     }
     
     @Override
     public MaintenanceRequestDTO getRequestById(Long requestId) {
         MaintenanceRequest request = maintenanceRequestRepository.findById(requestId)
                 .orElseThrow(() -> new RuntimeException("Maintenance request not found"));
-        return MaintenanceRequestDTO.fromEntity(request);
+        return toEnrichedDTO(request);
     }
     
     @Override
@@ -95,7 +123,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         
         return maintenanceRequestRepository.findByTenantUserIdOrderByCreatedAtDesc(tenant.getUserId())
                 .stream()
-                .map(MaintenanceRequestDTO::fromEntity)
+                .map(this::toEnrichedDTO)
                 .collect(Collectors.toList());
     }
     
@@ -106,7 +134,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         
         return maintenanceRequestRepository.findByLandlordUserIdOrderByCreatedAtDesc(landlord.getUserId())
                 .stream()
-                .map(MaintenanceRequestDTO::fromEntity)
+                .map(this::toEnrichedDTO)
                 .collect(Collectors.toList());
     }
     
@@ -114,7 +142,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
     public List<MaintenanceRequestDTO> getRequestsByPropertyId(Long propertyId) {
         return maintenanceRequestRepository.findByPropertyPropertyIdOrderByCreatedAtDesc(propertyId)
                 .stream()
-                .map(MaintenanceRequestDTO::fromEntity)
+                .map(this::toEnrichedDTO)
                 .collect(Collectors.toList());
     }
     
@@ -122,7 +150,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
     public List<MaintenanceRequestDTO> getAllRequests() {
         return maintenanceRequestRepository.findAllOrderByPriorityAndDate()
                 .stream()
-                .map(MaintenanceRequestDTO::fromEntity)
+                .map(this::toEnrichedDTO)
                 .collect(Collectors.toList());
     }
     
@@ -183,7 +211,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
                 savedRequest.setNotes(existingNotes + "[" + LocalDateTime.now() + "] " + update.getNotes());
             }
             
-            return MaintenanceRequestDTO.fromEntity(maintenanceRequestRepository.save(savedRequest));
+            return toEnrichedDTO(maintenanceRequestRepository.save(savedRequest));
         }
         
         // Assign to user if provided
@@ -204,7 +232,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         }
         
         MaintenanceRequest saved = maintenanceRequestRepository.save(request);
-        return MaintenanceRequestDTO.fromEntity(saved);
+        return toEnrichedDTO(saved);
     }
     
     @Override
@@ -243,7 +271,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         
         return maintenanceRequestRepository.findHighPriorityByLandlordId(landlord.getUserId())
                 .stream()
-                .map(MaintenanceRequestDTO::fromEntity)
+                .map(this::toEnrichedDTO)
                 .collect(Collectors.toList());
     }
     
@@ -254,7 +282,7 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         
         return maintenanceRequestRepository.findByAssignedToUserIdOrderByCreatedAtDesc(assignee.getUserId())
                 .stream()
-                .map(MaintenanceRequestDTO::fromEntity)
+                .map(this::toEnrichedDTO)
                 .collect(Collectors.toList());
     }
     

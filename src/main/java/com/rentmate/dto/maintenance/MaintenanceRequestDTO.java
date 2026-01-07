@@ -26,6 +26,11 @@ public class MaintenanceRequestDTO {
     private String propertyName;
     private String propertyAddress;
     
+    // Property's assigned manager info (the manager assigned to manage this property)
+    private Long propertyManagerId;
+    private String propertyManagerName;
+    private String propertyManagerEmail;
+    
     // Tenant info
     private Long tenantId;
     private String tenantName;

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Plus, Edit, MapPin, Bed, Bath, Square, Trash2, Eye, Loader2, X, Home, Upload, Image, Power } from 'lucide-react';
+import { Plus, Edit, MapPin, Bed, Bath, Square, Trash2, Eye, Loader2, X, Home, Upload, Image, Power, UserPlus } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -9,7 +9,7 @@ import { Textarea } from '../ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
-import { api, PropertyDTO, CreatePropertyRequest, PropertyImageDTO } from '../../lib/api';
+import { api, PropertyDTO, CreatePropertyRequest, PropertyImageDTO, PropertyManagerDTO } from '../../lib/api';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 
 interface PropertyManagementProps {
@@ -41,6 +41,14 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
   const [editIsActive, setEditIsActive] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+  
+  // Manager assignment state
+  const [isManagerDialogOpen, setIsManagerDialogOpen] = useState(false);
+  const [propertyManagers, setPropertyManagers] = useState<PropertyManagerDTO[]>([]);
+  const [selectedManagerId, setSelectedManagerId] = useState<number | null>(null);
+  const [managerSearchQuery, setManagerSearchQuery] = useState('');
+  const [assigningManager, setAssigningManager] = useState(false);
+  const [loadingManagers, setLoadingManagers] = useState(false);
   
   // Form state
   const [formData, setFormData] = useState<CreatePropertyRequest>({
@@ -358,6 +366,67 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
     } catch (err) {
       console.error('Error updating active status:', err);
       alert('Failed to update active status');
+    }
+  };
+
+  // Open manager assignment dialog
+  const openManagerDialog = async (property: PropertyDTO) => {
+    setSelectedProperty(property);
+    setSelectedManagerId(property.propertyManagerId || null);
+    setManagerSearchQuery(property.propertyManagerEmail || '');
+    setIsManagerDialogOpen(true);
+    
+    // Fetch available property managers
+    try {
+      setLoadingManagers(true);
+      const managers = await api.users.getPropertyManagers();
+      setPropertyManagers(managers);
+    } catch (err) {
+      console.error('Error fetching property managers:', err);
+      setPropertyManagers([]);
+    } finally {
+      setLoadingManagers(false);
+    }
+  };
+
+  // Filter managers based on search query - only show results when user starts typing
+  const filteredManagers = propertyManagers.filter(manager => {
+    if (!managerSearchQuery.trim()) return false; // Don't show any managers until user types
+    const query = managerSearchQuery.toLowerCase();
+    return (
+      manager.email.toLowerCase().includes(query) ||
+      manager.fullName.toLowerCase().includes(query) ||
+      manager.firstName.toLowerCase().includes(query) ||
+      manager.lastName.toLowerCase().includes(query)
+    );
+  });
+
+  // Select a manager from filtered list
+  const selectManager = (manager: PropertyManagerDTO) => {
+    setSelectedManagerId(manager.id);
+    setManagerSearchQuery(manager.email);
+  };
+
+  // Clear manager selection
+  const clearManagerSelection = () => {
+    setSelectedManagerId(null);
+    setManagerSearchQuery('');
+  };
+
+  // Assign manager to property
+  const handleAssignManager = async () => {
+    if (!selectedProperty) return;
+    
+    try {
+      setAssigningManager(true);
+      await api.properties.assignManager(selectedProperty.propertyId, getUserEmail(), selectedManagerId);
+      setIsManagerDialogOpen(false);
+      await fetchProperties(); // Refresh the list
+    } catch (err) {
+      console.error('Error assigning manager:', err);
+      alert('Failed to assign manager');
+    } finally {
+      setAssigningManager(false);
     }
   };
 
@@ -781,7 +850,7 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                 </p>
                 
                 {/* Features */}
-                <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
+                <div className="flex items-center gap-4 text-sm text-gray-600 mb-2">
                   <span className="flex items-center gap-1">
                     <Bed className="w-4 h-4" /> {property.numberOfBedrooms || 0}
                   </span>
@@ -792,6 +861,36 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                     <span className="flex items-center gap-1">
                       <Square className="w-4 h-4" /> {property.squareFootage}
                     </span>
+                  )}
+                </div>
+
+                {/* Manager Info */}
+                <div className="mb-3">
+                  {property.propertyManagerId ? (
+                    <div className="flex items-center justify-between text-xs bg-blue-50 rounded-lg px-2 py-1.5">
+                      <span className="text-blue-700">
+                        <UserPlus className="w-3 h-3 inline mr-1" />
+                        Manager: {property.propertyManagerName || 'Assigned'}
+                      </span>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="h-6 px-2 text-xs text-blue-600 hover:text-blue-800"
+                        onClick={() => openManagerDialog(property)}
+                      >
+                        Change
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="w-full text-xs h-7"
+                      onClick={() => openManagerDialog(property)}
+                    >
+                      <UserPlus className="w-3 h-3 mr-1" />
+                      Assign Manager
+                    </Button>
                   )}
                 </div>
 
@@ -1269,6 +1368,131 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Assign Manager Dialog */}
+      <Dialog open={isManagerDialogOpen} onOpenChange={setIsManagerDialogOpen}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-blue-600" />
+              Assign Property Manager
+            </DialogTitle>
+            <DialogDescription>
+              Search and select a property manager for "{selectedProperty?.propertyName}"
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4 space-y-3">
+            <Label className="text-sm font-medium">Property Manager Email</Label>
+            
+            {/* Search Input */}
+            <div className="relative">
+              <Input
+                placeholder="Type to search manager by email..."
+                value={managerSearchQuery}
+                onChange={(e) => {
+                  setManagerSearchQuery(e.target.value);
+                  // Clear selection if user modifies the input
+                  if (selectedManagerId) {
+                    const selectedManager = propertyManagers.find(m => m.id === selectedManagerId);
+                    if (selectedManager && e.target.value !== selectedManager.email) {
+                      setSelectedManagerId(null);
+                    }
+                  }
+                }}
+                className="pr-8"
+              />
+              {managerSearchQuery && (
+                <button
+                  type="button"
+                  onClick={clearManagerSelection}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Selected Manager Badge */}
+            {selectedManagerId && (
+              <div className="flex items-center gap-2 p-2 bg-blue-50 rounded-lg border border-blue-200">
+                <UserPlus className="w-4 h-4 text-blue-600" />
+                <span className="text-sm text-blue-700 flex-1">
+                  {propertyManagers.find(m => m.id === selectedManagerId)?.fullName || managerSearchQuery}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearManagerSelection}
+                  className="text-blue-600 hover:text-blue-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            {/* Filtered Results */}
+            {loadingManagers ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+                <span className="ml-2 text-sm text-gray-500">Loading managers...</span>
+              </div>
+            ) : !selectedManagerId && managerSearchQuery.trim() && (
+              <div className="border rounded-lg max-h-48 overflow-y-auto">
+                {filteredManagers.length > 0 ? (
+                  filteredManagers.map(manager => (
+                    <button
+                      key={manager.id}
+                      type="button"
+                      onClick={() => selectManager(manager)}
+                      className="w-full text-left px-3 py-2 hover:bg-gray-50 border-b last:border-b-0 transition-colors"
+                    >
+                      <div className="text-sm font-medium text-gray-900">{manager.email}</div>
+                      <div className="text-xs text-gray-500">{manager.fullName || 'No name'}</div>
+                    </button>
+                  ))
+                ) : (
+                  <div className="px-3 py-4 text-center text-sm text-gray-500">
+                    No managers found matching "{managerSearchQuery}"
+                  </div>
+                )}
+              </div>
+            )}
+            
+            {/* Helper text when no search query */}
+            {!selectedManagerId && !managerSearchQuery.trim() && !loadingManagers && (
+              <div className="text-xs text-gray-500 mt-1">
+                Start typing to search for property managers by email or name
+              </div>
+            )}
+            
+            <p className="text-xs text-gray-500 mt-2">
+              {selectedManagerId 
+                ? 'Tenants will contact this manager instead of you.'
+                : 'Leave empty to remove the manager (tenants will contact you directly).'}
+            </p>
+          </div>
+          
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsManagerDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleAssignManager} 
+              disabled={assigningManager}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {assigningManager ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                'Save'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

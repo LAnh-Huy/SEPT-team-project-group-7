@@ -26,7 +26,7 @@ import {
   ZoomIn,
   UserPlus
 } from 'lucide-react';
-import { api, MaintenanceRequestDTO, MaintenanceImageDTO, PropertyManagerDTO, API_BASE_URL } from '../../lib/api';
+import { api, MaintenanceRequestDTO, MaintenanceImageDTO, API_BASE_URL } from '../../lib/api';
 
 interface LandlordMaintenanceProps {
   userEmail: string;
@@ -47,9 +47,8 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   
   // Property manager assignment state
-  const [propertyManagers, setPropertyManagers] = useState<PropertyManagerDTO[]>([]);
+  // Note: We now use the property's assigned manager from the request instead of fetching all managers
   const [selectedAssignee, setSelectedAssignee] = useState<string>('');
-  const [loadingPropertyManagers, setLoadingPropertyManagers] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
   // Open image lightbox
@@ -86,24 +85,6 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
   useEffect(() => {
     fetchRequests();
   }, [userEmail]);
-
-  // Fetch property managers for assignment dropdown
-  const fetchPropertyManagers = async () => {
-    try {
-      setLoadingPropertyManagers(true);
-      const data = await api.users.getPropertyManagers();
-      setPropertyManagers(data);
-    } catch (err) {
-      console.error('Error fetching property managers:', err);
-      setPropertyManagers([]);
-    } finally {
-      setLoadingPropertyManagers(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchPropertyManagers();
-  }, []);
 
   // Fetch images for a request
   const fetchImages = async (requestId: number) => {
@@ -158,7 +139,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
 
   // Handle assigning request to a property manager
   const handleAssignRequest = async () => {
-    if (!selectedRequest || !selectedAssignee) return;
+    if (!selectedRequest || !selectedAssignee || !selectedRequest.propertyManagerId) return;
     
     try {
       setAssigning(true);
@@ -167,13 +148,12 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
         notes: editableNotes || selectedRequest.notes
       });
       await fetchRequests();
-      // Update the selected request with new assignee info
-      const assignedManager = propertyManagers.find(pm => pm.id.toString() === selectedAssignee);
-      if (assignedManager) {
+      // Update the selected request with new assignee info (use the property's manager info)
+      if (selectedRequest.propertyManagerId?.toString() === selectedAssignee) {
         setSelectedRequest({
           ...selectedRequest,
-          assignedToId: assignedManager.id,
-          assignedToName: assignedManager.fullName.trim()
+          assignedToId: selectedRequest.propertyManagerId,
+          assignedToName: selectedRequest.propertyManagerName || ''
         });
       }
       alert('Request assigned successfully');
@@ -670,44 +650,45 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
                     <UserPlus className="w-4 h-4" />
                     Assign to Property Manager
                   </p>
-                  <div className="flex gap-2 items-center">
-                    <Select
-                      value={selectedAssignee}
-                      onValueChange={setSelectedAssignee}
-                    >
-                      <SelectTrigger className="w-full bg-white">
-                        <SelectValue placeholder={loadingPropertyManagers ? "Loading..." : "Select a property manager"} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="unassigned">-- Unassigned --</SelectItem>
-                        {propertyManagers.map((pm) => (
-                          <SelectItem key={pm.id} value={pm.id.toString()}>
-                            {pm.fullName.trim() || pm.email}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      onClick={handleAssignRequest}
-                      disabled={assigning || !selectedAssignee || selectedAssignee === 'unassigned'}
-                      size="sm"
-                      variant="outline"
-                    >
-                      {assigning ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        'Assign'
+                  {selectedRequest.propertyManagerId ? (
+                    <>
+                      <div className="flex gap-2 items-center">
+                        <Select
+                          value={selectedAssignee}
+                          onValueChange={setSelectedAssignee}
+                        >
+                          <SelectTrigger className="w-full bg-white">
+                            <SelectValue placeholder="Select the property manager" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="unassigned">-- Unassigned --</SelectItem>
+                            <SelectItem value={selectedRequest.propertyManagerId.toString()}>
+                              {selectedRequest.propertyManagerName || selectedRequest.propertyManagerEmail || 'Property Manager'}
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          onClick={handleAssignRequest}
+                          disabled={assigning || !selectedAssignee || selectedAssignee === 'unassigned'}
+                          size="sm"
+                          variant="outline"
+                        >
+                          {assigning ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            'Assign'
+                          )}
+                        </Button>
+                      </div>
+                      {selectedRequest.assignedToName && (
+                        <p className="text-sm text-green-600 mt-2">
+                          Currently assigned to: <span className="font-medium">{selectedRequest.assignedToName}</span>
+                        </p>
                       )}
-                    </Button>
-                  </div>
-                  {selectedRequest.assignedToName && (
-                    <p className="text-sm text-green-600 mt-2">
-                      Currently assigned to: <span className="font-medium">{selectedRequest.assignedToName}</span>
-                    </p>
-                  )}
-                  {propertyManagers.length === 0 && !loadingPropertyManagers && (
-                    <p className="text-sm text-gray-500 mt-2 italic">
-                      No property managers available. Register property managers to enable assignment.
+                    </>
+                  ) : (
+                    <p className="text-sm text-gray-500 italic">
+                      No property manager assigned to this property. Assign a property manager to the property first to enable assignment here.
                     </p>
                   )}
                 </div>

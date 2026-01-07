@@ -64,7 +64,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
             "/api/users/**", // User endpoints (temporarily public for development)
             "/api/tenants/**", // Tenant endpoints (temporarily public for development)
             "/api/landlords/**", // Landlord endpoints (temporarily public for development)
-            "/user/**", // User controller endpoints (temporarily public for development)
+            "/user/**", // User controller endpoints (profile, property-managers)
             "/api/**" // ALL endpoints public during development
     );
 

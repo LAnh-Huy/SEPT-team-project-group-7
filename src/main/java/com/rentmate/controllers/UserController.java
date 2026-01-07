@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.rentmate.dto.user.UserProfileRequestDto;
 import com.rentmate.dto.user.UserProfileResponseDto;
 import com.rentmate.models.User;
+import com.rentmate.repositories.UserRepository;
 import com.rentmate.services.AuthService;
 import com.rentmate.services.UserService;
 
@@ -34,6 +35,9 @@ public class UserController {
 
     @Autowired
     private AuthService AuthService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @GetMapping
     public List<User> getAllUsers() {
@@ -162,14 +166,19 @@ public class UserController {
             List<Map<String, Object>> propertyManagers = users.stream()
                     .filter(user -> user.getUserType() == User.UserType.PROPERTY_MANAGER)
                     .filter(user -> Boolean.TRUE.equals(user.getIsActive()))
-                    .map(user -> Map.<String, Object>of(
-                            "id", user.getUserId(),
-                            "email", user.getEmail(),
-                            "firstName", user.getFirstName() != null ? user.getFirstName() : "",
-                            "lastName", user.getLastName() != null ? user.getLastName() : "",
-                            "fullName", (user.getFirstName() != null ? user.getFirstName() : "") + " " + 
-                                       (user.getLastName() != null ? user.getLastName() : "")
-                    ))
+                    .map(user -> {
+                        String firstName = user.getFirstName() != null ? user.getFirstName().trim() : "";
+                        String lastName = user.getLastName() != null ? user.getLastName().trim() : "";
+                        String fullName = (firstName + " " + lastName).trim();
+                        
+                        return Map.<String, Object>of(
+                                "id", user.getUserId(),
+                                "email", user.getEmail(),
+                                "firstName", firstName,
+                                "lastName", lastName,
+                                "fullName", fullName
+                        );
+                    })
                     .collect(Collectors.toList());
             return ResponseEntity.ok(propertyManagers);
         } catch (Exception e) {

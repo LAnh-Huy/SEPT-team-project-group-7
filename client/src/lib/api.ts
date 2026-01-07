@@ -293,6 +293,18 @@ export interface PropertyManagerDTO {
 }
 
 /**
+ * Rented Property DTO for tenant's property dropdown.
+ * Used when submitting maintenance requests.
+ */
+export interface RentedPropertyDTO {
+  propertyId: number;
+  propertyName: string;
+  address: string;
+  propertyType: string;
+  leaseStatus: string;
+}
+
+/**
  * Maintenance Request DTO from backend.
  */
 export interface MaintenanceRequestDTO {
@@ -300,6 +312,10 @@ export interface MaintenanceRequestDTO {
   propertyId: number;
   propertyName: string;
   propertyAddress: string;
+  // Property's assigned manager (the manager assigned to manage this property)
+  propertyManagerId?: number;
+  propertyManagerName?: string;
+  propertyManagerEmail?: string;
   tenantId: number;
   tenantName: string;
   tenantEmail: string;
@@ -512,6 +528,9 @@ export interface PropertyDTO {
   landlordId: number;
   landlordName?: string;
   landlordEmail?: string;
+  propertyManagerId?: number;
+  propertyManagerName?: string;
+  propertyManagerEmail?: string;
   propertyName: string;
   propertyType: string;
   addressLine1: string;
@@ -734,11 +753,10 @@ export const api = {
     },
 
     /**
-     * Get all active property managers (for assignment dropdown).
-     * Used by landlords when assigning maintenance requests.
+     * Get all property managers (for landlords to assign to properties).
      */
     getPropertyManagers: async (): Promise<PropertyManagerDTO[]> => {
-      return fetchApi<PropertyManagerDTO[]>(ENDPOINTS.users.propertyManagers);
+      return fetchApi<PropertyManagerDTO[]>('/user/property-managers');
     },
   },
 
@@ -1322,6 +1340,27 @@ export const api = {
     },
 
     /**
+     * Get properties managed by the current property manager.
+     * @param email - Property manager email
+     */
+    getManagedProperties: async (email: string): Promise<PropertyDTO[]> => {
+      return fetchApi<PropertyDTO[]>('/api/properties/managed', {
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Get properties rented by the current tenant (via leases).
+     * Used for maintenance request submission dropdown.
+     * @param email - Tenant email
+     */
+    getRentedProperties: async (email: string): Promise<RentedPropertyDTO[]> => {
+      return fetchApi<RentedPropertyDTO[]>('/api/properties/rented', {
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
      * Create a new property.
      * @param email - Landlord email
      * @param data - Property data
@@ -1467,6 +1506,21 @@ export const api = {
       return fetchApi<{ message: string; image: PropertyImageDTO }>(`/api/properties/${propertyId}/images/${imageId}/primary`, {
         method: 'POST',
         headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Assign a property manager to a property.
+     * Only landlords can assign managers.
+     * @param propertyId - Property ID
+     * @param email - Landlord email
+     * @param managerId - Property manager user ID (null to unassign)
+     */
+    assignManager: async (propertyId: number, email: string, managerId: number | null): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${propertyId}/manager`, {
+        method: 'PATCH',
+        headers: { 'X-User-Email': email },
+        body: JSON.stringify({ managerId }),
       });
     },
   },

@@ -203,61 +203,64 @@ export function PropertySearch() {
             {filteredProperties.map(property => (
               <Card
                 key={property.propertyId}
-                className="overflow-hidden hover:shadow-lg transition-shadow"
+                className="group overflow-hidden border-2 hover:border-blue-500 hover:shadow-2xl transition-all duration-300 cursor-pointer"
+                onClick={() => viewPropertyDetails(property)}
               >
-                <div className="relative">
+                <div className="relative overflow-hidden">
                   <img
                     src={getImageUrl(property.primaryImageUrl)}
                     alt={property.propertyName}
-                    className="w-full h-48 object-cover"
+                    className="w-full h-56 object-cover transform group-hover:scale-110 transition-transform duration-300"
                     onError={(e) => {
                       (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600';
                     }}
                   />
-                  <Badge className={`absolute top-2 right-2 ${getStatusBadgeClass(property.availabilityStatus)}`}>
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-black/0"></div>
+                  <Badge className={`absolute top-3 right-3 ${getStatusBadgeClass(property.availabilityStatus)} shadow-lg`}>
                     {property.availabilityStatus}
                   </Badge>
-                </div>
-
-                <div className="p-4">
-                  <div className="flex items-start justify-between mb-2">
-                    <h3 className="text-lg font-medium">{property.propertyName}</h3>
-                    <p className="text-blue-600 font-semibold">
-                      ${property.monthlyRent.toLocaleString()}/mo
+                  <div className="absolute bottom-3 left-3 right-3">
+                    <p className="text-white text-2xl font-bold drop-shadow-lg">
+                      ${property.monthlyRent.toLocaleString()}<span className="text-sm font-normal">/mo</span>
                     </p>
                   </div>
+                </div>
 
-                  <div className="flex items-center gap-1 text-gray-600 text-sm mb-3">
-                    <MapPin className="w-4 h-4" />
-                    <span>{property.city}, {property.stateProvince}</span>
+                <div className="p-5 space-y-3">
+                  <div>
+                    <h3 className="text-xl font-semibold text-gray-900 mb-1 line-clamp-1">{property.propertyName}</h3>
+                    <div className="flex items-center gap-1 text-gray-500 text-sm">
+                      <MapPin className="w-4 h-4 flex-shrink-0" />
+                      <span className="line-clamp-1">{property.city}, {property.stateProvince}</span>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-4 text-sm text-gray-600 mb-3">
+                  <div className="flex items-center gap-5 text-gray-700 py-3 border-y border-gray-200">
                     {property.numberOfBedrooms > 0 && (
-                      <div className="flex items-center gap-1">
-                        <Bed className="w-4 h-4" />
-                        <span>{property.numberOfBedrooms} bed</span>
+                      <div className="flex items-center gap-1.5">
+                        <Bed className="w-5 h-5 text-blue-600" />
+                        <span className="font-medium">{property.numberOfBedrooms}</span>
                       </div>
                     )}
-                    <div className="flex items-center gap-1">
-                      <Bath className="w-4 h-4" />
-                      <span>{property.numberOfBathrooms} bath</span>
+                    <div className="flex items-center gap-1.5">
+                      <Bath className="w-5 h-5 text-blue-600" />
+                      <span className="font-medium">{property.numberOfBathrooms}</span>
                     </div>
                     {property.squareFootage && (
-                      <div className="flex items-center gap-1">
-                        <Square className="w-4 h-4" />
-                        <span>{property.squareFootage} sqft</span>
+                      <div className="flex items-center gap-1.5">
+                        <Square className="w-5 h-5 text-blue-600" />
+                        <span className="font-medium">{property.squareFootage}</span>
                       </div>
                     )}
                   </div>
 
                   {property.description && (
-                    <p className="text-sm text-gray-600 mb-4 line-clamp-2">
+                    <p className="text-sm text-gray-600 line-clamp-2 min-h-[2.5rem]">
                       {property.description}
                     </p>
                   )}
 
-                  <Button className="w-full" onClick={() => viewPropertyDetails(property)}>
+                  <Button className="w-full bg-blue-600 hover:bg-blue-700 group-hover:shadow-lg transition-shadow">
                     <Eye className="w-4 h-4 mr-2" />
                     View Details
                   </Button>

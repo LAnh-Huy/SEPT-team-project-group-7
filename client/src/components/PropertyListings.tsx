@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -7,18 +8,21 @@ import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Plus, MapPin, Bed, Bath, Square, Edit, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
-import { Property } from '../lib/mockData';
+import { Plus, MapPin, Bed, Bath, Square, Edit, Trash2, ChevronDown, ChevronUp, Eye } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { PropertyDTO } from '../lib/api';
 
 interface PropertyListingsProps {
-  properties: Property[];
+  properties: PropertyDTO[];
   userRole: 'landlord' | 'property-manager' | 'admin';
+  onPropertyCreated?: () => void;
+  onPropertyDeleted?: () => void;
 }
 
 const PROPERTIES_PER_PAGE = 10;
 
-export function PropertyListings({ properties, userRole }: PropertyListingsProps) {
+export function PropertyListings({ properties, userRole, onPropertyCreated, onPropertyDeleted }: PropertyListingsProps) {
+  const navigate = useNavigate();
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PROPERTIES_PER_PAGE);
   const [newProperty, setNewProperty] = useState({
@@ -182,53 +186,72 @@ export function PropertyListings({ properties, userRole }: PropertyListingsProps
         <CardContent>
           <div className="grid gap-6 md:grid-cols-2">
             {properties.slice(0, visibleCount).map((property) => (
-              <Card key={property.id} className="overflow-hidden">
+              <Card key={property.propertyId} className="overflow-hidden hover:shadow-lg transition-shadow">
                 <div className="aspect-video relative">
                   <ImageWithFallback
-                    src={property.image}
-                    alt={property.title}
+                    src={property.primaryImageUrl || 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600'}
+                    alt={property.propertyName}
                     className="w-full h-full object-cover"
                   />
-                  <Badge className={`absolute top-3 right-3 ${property.available ? 'bg-green-500' : 'bg-gray-500'}`}>
-                    {property.available ? 'Available' : 'Occupied'}
+                  <Badge className={`absolute top-3 right-3 ${
+                    property.availabilityStatus === 'AVAILABLE' ? 'bg-green-500' : 
+                    property.availabilityStatus === 'RENTED' ? 'bg-blue-500' : 
+                    'bg-gray-500'
+                  }`}>
+                    {property.availabilityStatus}
                   </Badge>
                 </div>
                 <CardContent className="p-4">
-                  <h3 className="text-lg mb-2">{property.title}</h3>
+                  <h3 className="text-lg font-semibold mb-2">{property.propertyName}</h3>
                   <div className="flex items-center gap-2 text-sm text-gray-600 mb-3">
                     <MapPin className="w-4 h-4" />
-                    <span>{property.address}, {property.city}</span>
+                    <span>{property.city}, {property.stateProvince}</span>
                   </div>
                   <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
                     <div className="flex items-center gap-1">
                       <Bed className="w-4 h-4" />
-                      <span>{property.bedrooms || 'Studio'}</span>
+                      <span>{property.numberOfBedrooms || 'Studio'}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <Bath className="w-4 h-4" />
-                      <span>{property.bathrooms}</span>
+                      <span>{property.numberOfBathrooms || 1}</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Square className="w-4 h-4" />
-                      <span>{property.area} sq ft</span>
-                    </div>
+                    {property.squareFootage && (
+                      <div className="flex items-center gap-1">
+                        <Square className="w-4 h-4" />
+                        <span>{property.squareFootage} sq ft</span>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-2xl">${property.price}<span className="text-sm text-gray-600">/mo</span></span>
+                    <span className="text-2xl font-bold">${property.monthlyRent}<span className="text-sm text-gray-600 font-normal">/mo</span></span>
                     <div className="flex gap-2">
                       {userRole === 'landlord' && (
                         <>
-                          <Button variant="outline" size="sm">
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => navigate(`/property/${property.propertyId}/edit`)}
+                          >
                             <Edit className="w-4 h-4" />
                           </Button>
-                          <Button variant="outline" size="sm">
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => onPropertyDeleted && onPropertyDeleted()}
+                          >
                             <Trash2 className="w-4 h-4 text-red-600" />
                           </Button>
                         </>
                       )}
-                      {userRole !== 'landlord' && (
-                        <Button variant="outline" size="sm">View Details</Button>
-                      )}
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => navigate(`/property/${property.propertyId}`)}
+                      >
+                        <Eye className="w-4 h-4 mr-1" />
+                        View
+                      </Button>
                     </div>
                   </div>
                 </CardContent>

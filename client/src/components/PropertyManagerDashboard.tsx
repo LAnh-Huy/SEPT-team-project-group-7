@@ -22,24 +22,20 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
   const [maintenanceRequests, setMaintenanceRequests] = useState<MaintenanceRequestDTO[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Fetch all properties and assigned maintenance requests from API
+  // Fetch only managed properties from API
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [propertiesData, maintenanceData] = await Promise.all([
-          api.properties.getAll(),
-          api.maintenance.getAssignedRequests(user.email)
-        ]);
-        setProperties(propertiesData);
-        setMaintenanceRequests(maintenanceData);
+        const data = await api.properties.getManagedProperties(user.email);
+        setProperties(data);
       } catch (err) {
-        console.error('Error fetching data:', err);
+        console.error('Error fetching managed properties:', err);
       } finally {
         setLoading(false);
       }
     };
-    fetchData();
+    fetchProperties();
   }, [user.email]);
   
   // Use real property data for stats

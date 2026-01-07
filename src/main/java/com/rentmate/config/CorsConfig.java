@@ -40,7 +40,11 @@ public class CorsConfig {
                         // uses 127.0.0.1 or 0.0.0.0 instead of localhost.
                         .allowedOrigins(
                                 "http://localhost:3000", // Main development server (Vite)
+                                "http://localhost:3001", // Alternative port if 3000 is in use
+                                "http://localhost:3002", // Alternative port if 3000/3001 are in use
                                 "http://127.0.0.1:3000", // Alternative localhost address
+                                "http://127.0.0.1:3001", // Alternative localhost address
+                                "http://127.0.0.1:3002", // Alternative localhost address
                                 "http://0.0.0.0:3000", // All network interfaces
                                 "http://3.104.89.222:3000", // Production server IP
                                 "http://rentmate.click", // Custom domain

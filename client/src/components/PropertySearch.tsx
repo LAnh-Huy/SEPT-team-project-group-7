@@ -148,7 +148,28 @@ export function PropertySearch() {
     setIsContactDialogOpen(true);
   };
 
-  // Send message to landlord
+  // Get contact info - returns manager if assigned, otherwise landlord
+  const getContactInfo = () => {
+    if (!selectedProperty) return { email: null, name: null, role: 'landlord' };
+    
+    // If property has a manager assigned, contact the manager
+    if (selectedProperty.propertyManagerId && selectedProperty.propertyManagerEmail) {
+      return {
+        email: selectedProperty.propertyManagerEmail,
+        name: selectedProperty.propertyManagerName || 'Property Manager',
+        role: 'property manager'
+      };
+    }
+    
+    // Otherwise contact the landlord
+    return {
+      email: selectedProperty.landlordEmail,
+      name: selectedProperty.landlordName || 'Landlord',
+      role: 'landlord'
+    };
+  };
+
+  // Send message to landlord or manager
   const handleSendMessage = async () => {
     const session = loadSession();
     const userEmail = session?.email;
@@ -156,8 +177,10 @@ export function PropertySearch() {
       setMessageError('You must be logged in to send messages');
       return;
     }
-    if (!selectedProperty?.landlordEmail) {
-      setMessageError('Unable to contact landlord - email not available');
+    
+    const contactInfo = getContactInfo();
+    if (!contactInfo.email) {
+      setMessageError('Unable to contact - email not available');
       return;
     }
     if (!messageSubject.trim() || !messageBody.trim()) {
@@ -170,8 +193,8 @@ export function PropertySearch() {
       setMessageError(null);
       
       const request: SendMessageRequest = {
-        receiverEmail: selectedProperty.landlordEmail,
-        propertyId: selectedProperty.propertyId,
+        receiverEmail: contactInfo.email,
+        propertyId: selectedProperty?.propertyId,
         subject: messageSubject,
         messageBody: messageBody
       };
@@ -559,7 +582,7 @@ export function PropertySearch() {
                     onClick={openContactDialog}
                   >
                     <Mail className="w-4 h-4 mr-2" />
-                    Contact Landlord
+                    {selectedProperty?.propertyManagerId ? 'Contact Manager' : 'Contact Landlord'}
                   </Button>
                 </div>
               </div>
@@ -568,16 +591,21 @@ export function PropertySearch() {
         </DialogContent>
       </Dialog>
 
-      {/* Contact Landlord Dialog */}
+      {/* Contact Dialog */}
       <Dialog open={isContactDialogOpen} onOpenChange={setIsContactDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Mail className="w-5 h-5 text-blue-600" />
-              Contact Landlord
+              Contact {selectedProperty?.propertyManagerId ? 'Property Manager' : 'Landlord'}
             </DialogTitle>
             <DialogDescription>
               Send a message about {selectedProperty?.propertyName}
+              {selectedProperty?.propertyManagerId && selectedProperty?.propertyManagerName && (
+                <span className="block mt-1 text-blue-600">
+                  Manager: {selectedProperty.propertyManagerName}
+                </span>
+              )}
             </DialogDescription>
           </DialogHeader>
           
@@ -587,7 +615,11 @@ export function PropertySearch() {
                 <Send className="w-8 h-8 text-green-600" />
               </div>
               <h3 className="text-lg font-semibold text-green-700">Message Sent!</h3>
-              <p className="text-gray-600 mt-2">The landlord will receive your message shortly.</p>
+              <p className="text-gray-600 mt-2">
+                {selectedProperty?.propertyManagerId 
+                  ? 'The property manager will receive your message shortly.'
+                  : 'The landlord will receive your message shortly.'}
+              </p>
             </div>
           ) : (
             <div className="space-y-4 py-4">

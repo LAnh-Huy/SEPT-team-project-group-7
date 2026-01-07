@@ -45,6 +45,9 @@ public class PropertyDTO {
     private Long landlordId;
     private String landlordName;
     private String landlordEmail;
+    private Long propertyManagerId;
+    private String propertyManagerName;
+    private String propertyManagerEmail;
     private String propertyName;
     private String propertyType;
     private String addressLine1;
@@ -78,6 +81,7 @@ public class PropertyDTO {
         PropertyDTO dto = new PropertyDTO();
         dto.setPropertyId(property.getPropertyId());
         dto.setLandlordId(property.getLandlordId());
+        dto.setPropertyManagerId(property.getPropertyManagerId());
         dto.setPropertyName(property.getPropertyName());
         dto.setPropertyType(property.getPropertyType() != null ? property.getPropertyType().name() : null);
         dto.setAddressLine1(property.getAddressLine1());
@@ -147,6 +151,30 @@ public class PropertyDTO {
 
     public void setLandlordEmail(String landlordEmail) {
         this.landlordEmail = landlordEmail;
+    }
+
+    public Long getPropertyManagerId() {
+        return propertyManagerId;
+    }
+
+    public void setPropertyManagerId(Long propertyManagerId) {
+        this.propertyManagerId = propertyManagerId;
+    }
+
+    public String getPropertyManagerName() {
+        return propertyManagerName;
+    }
+
+    public void setPropertyManagerName(String propertyManagerName) {
+        this.propertyManagerName = propertyManagerName;
+    }
+
+    public String getPropertyManagerEmail() {
+        return propertyManagerEmail;
+    }
+
+    public void setPropertyManagerEmail(String propertyManagerEmail) {
+        this.propertyManagerEmail = propertyManagerEmail;
     }
 
     public String getPropertyName() {
