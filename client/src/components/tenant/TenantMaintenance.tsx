@@ -41,7 +41,7 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.maintenance.getMyRequests(userEmail);
+      const data = await api.maintenance.getTenantRequests(userEmail);
       setRequests(data);
     } catch (err) {
       console.error('Error fetching maintenance requests:', err);

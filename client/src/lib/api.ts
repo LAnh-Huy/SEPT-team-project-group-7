@@ -916,6 +916,16 @@ export const api = {
     },
 
     /**
+     * Get properties managed by the current property manager.
+     * @param email - Property manager email
+     */
+    getManagedProperties: async (email: string): Promise<PropertyDTO[]> => {
+      return fetchApi<PropertyDTO[]>('/api/properties/managed', {
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
      * Create a new property.
      * @param email - Landlord email
      * @param data - Property data

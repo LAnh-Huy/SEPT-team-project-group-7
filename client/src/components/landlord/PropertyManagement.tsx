@@ -389,9 +389,9 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
     }
   };
 
-  // Filter managers based on search query
+  // Filter managers based on search query - only show results when user starts typing
   const filteredManagers = propertyManagers.filter(manager => {
-    if (!managerSearchQuery.trim()) return true;
+    if (!managerSearchQuery.trim()) return false; // Don't show any managers until user types
     const query = managerSearchQuery.toLowerCase();
     return (
       manager.email.toLowerCase().includes(query) ||
@@ -1371,7 +1371,7 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
 
       {/* Assign Manager Dialog */}
       <Dialog open={isManagerDialogOpen} onOpenChange={setIsManagerDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserPlus className="w-5 h-5 text-blue-600" />
@@ -1436,7 +1436,7 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                 <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
                 <span className="ml-2 text-sm text-gray-500">Loading managers...</span>
               </div>
-            ) : !selectedManagerId && managerSearchQuery && (
+            ) : !selectedManagerId && managerSearchQuery.trim() && (
               <div className="border rounded-lg max-h-48 overflow-y-auto">
                 {filteredManagers.length > 0 ? (
                   filteredManagers.map(manager => (
@@ -1457,28 +1457,12 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                 )}
               </div>
             )}
-
-            {/* Show all managers when input is empty */}
-            {!managerSearchQuery && !selectedManagerId && propertyManagers.length > 0 && (
-              <div className="border rounded-lg max-h-48 overflow-y-auto">
-                {propertyManagers.map(manager => (
-                  <button
-                    key={manager.id}
-                    type="button"
-                    onClick={() => selectManager(manager)}
-                    className="w-full text-left px-3 py-2 hover:bg-gray-50 border-b last:border-b-0 transition-colors"
-                  >
-                    <div className="text-sm font-medium text-gray-900">{manager.email}</div>
-                    <div className="text-xs text-gray-500">{manager.name.trim() || 'No name'}</div>
-                  </button>
-                ))}
+            
+            {/* Helper text when no search query */}
+            {!selectedManagerId && !managerSearchQuery.trim() && !loadingManagers && (
+              <div className="text-xs text-gray-500 mt-1">
+                Start typing to search for property managers by email or name
               </div>
-            )}
-
-            {propertyManagers.length === 0 && !loadingManagers && (
-              <p className="text-sm text-gray-500 text-center py-2">
-                No property managers available. Property managers need to register first.
-              </p>
             )}
             
             <p className="text-xs text-gray-500 mt-2">

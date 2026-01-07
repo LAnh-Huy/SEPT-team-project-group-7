@@ -21,21 +21,21 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Fetch all properties from API
+  // Fetch only managed properties from API
   useEffect(() => {
     const fetchProperties = async () => {
       try {
         setLoading(true);
-        const data = await api.properties.getAll();
+        const data = await api.properties.getManagedProperties(user.email);
         setProperties(data);
       } catch (err) {
-        console.error('Error fetching properties:', err);
+        console.error('Error fetching managed properties:', err);
       } finally {
         setLoading(false);
       }
     };
     fetchProperties();
-  }, []);
+  }, [user.email]);
   
   // Use real property data for stats
   const managedProperties = properties;
