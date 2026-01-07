@@ -51,6 +51,9 @@ public class Property {
     @Column(name = "landlord_id", nullable = false)
     private Long landlordId;
 
+    @Column(name = "property_manager_id")
+    private Long propertyManagerId;
+
     @Column(name = "property_name", nullable = false, length = 200)
     private String propertyName;
 
@@ -180,6 +183,14 @@ public class Property {
 
     public void setLandlordId(Long landlordId) {
         this.landlordId = landlordId;
+    }
+
+    public Long getPropertyManagerId() {
+        return propertyManagerId;
+    }
+
+    public void setPropertyManagerId(Long propertyManagerId) {
+        this.propertyManagerId = propertyManagerId;
     }
 
     public String getPropertyName() {

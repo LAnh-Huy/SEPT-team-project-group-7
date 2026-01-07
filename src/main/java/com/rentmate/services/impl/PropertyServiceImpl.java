@@ -41,6 +41,15 @@ public class PropertyServiceImpl implements PropertyService {
                     .ifPresent(landlord -> dto.setLandlordEmail(landlord.getEmail()));
         }
 
+        // Fetch and set property manager information
+        if (property.getPropertyManagerId() != null) {
+            userRepository.findById(property.getPropertyManagerId())
+                    .ifPresent(manager -> {
+                        dto.setPropertyManagerName(manager.getFirstName() + " " + manager.getLastName());
+                        dto.setPropertyManagerEmail(manager.getEmail());
+                    });
+        }
+
         return dto;
     }
 
@@ -251,6 +260,36 @@ public class PropertyServiceImpl implements PropertyService {
                 .collect(Collectors.toList());
 
         return properties.stream()
+                .map(this::toPropertyDTOWithImages)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public PropertyDTO assignPropertyManager(Long propertyId, Long landlordId, Long managerId) {
+        Property property = propertyRepository.findById(propertyId)
+                .orElseThrow(() -> new RuntimeException("Property not found with id: " + propertyId));
+
+        // Only the landlord who owns the property can assign a manager
+        if (!property.getLandlordId().equals(landlordId)) {
+            throw new RuntimeException("Only the property owner can assign a manager");
+        }
+
+        // Verify the manager exists and has PROPERTY_MANAGER role
+        if (managerId != null) {
+            userRepository.findById(managerId)
+                    .filter(user -> user.getUserType() == com.rentmate.models.User.UserType.PROPERTY_MANAGER)
+                    .orElseThrow(() -> new RuntimeException("Manager not found or invalid user type"));
+        }
+
+        property.setPropertyManagerId(managerId);
+        Property saved = propertyRepository.save(property);
+        return toPropertyDTOWithImages(saved);
+    }
+
+    @Override
+    public List<PropertyDTO> getPropertiesByManagerId(Long managerId) {
+        return propertyRepository.findAll().stream()
+                .filter(p -> managerId.equals(p.getPropertyManagerId()))
                 .map(this::toPropertyDTOWithImages)
                 .collect(Collectors.toList());
     }

@@ -326,6 +326,9 @@ export interface PropertyDTO {
   landlordId: number;
   landlordName?: string;
   landlordEmail?: string;
+  propertyManagerId?: number;
+  propertyManagerName?: string;
+  propertyManagerEmail?: string;
   propertyName: string;
   propertyType: string;
   addressLine1: string;
@@ -545,6 +548,13 @@ export const api = {
      */
     getProfile: async (): Promise<ApiResponse<ApiUser>> => {
       return fetchApi<ApiResponse<ApiUser>>(ENDPOINTS.users.profile);
+    },
+
+    /**
+     * Get all property managers (for landlords to assign to properties).
+     */
+    getPropertyManagers: async (): Promise<{ id: number; email: string; firstName: string; lastName: string; name: string }[]> => {
+      return fetchApi<{ id: number; email: string; firstName: string; lastName: string; name: string }[]>('/user/property-managers');
     },
   },
 
@@ -1051,6 +1061,21 @@ export const api = {
       return fetchApi<{ message: string; image: PropertyImageDTO }>(`/api/properties/${propertyId}/images/${imageId}/primary`, {
         method: 'POST',
         headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Assign a property manager to a property.
+     * Only landlords can assign managers.
+     * @param propertyId - Property ID
+     * @param email - Landlord email
+     * @param managerId - Property manager user ID (null to unassign)
+     */
+    assignManager: async (propertyId: number, email: string, managerId: number | null): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${propertyId}/manager`, {
+        method: 'PATCH',
+        headers: { 'X-User-Email': email },
+        body: JSON.stringify({ managerId }),
       });
     },
   },

@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.rentmate.dto.user.UserProfileRequestDto;
 import com.rentmate.dto.user.UserProfileResponseDto;
 import com.rentmate.models.User;
+import com.rentmate.repositories.UserRepository;
 import com.rentmate.services.AuthService;
 import com.rentmate.services.UserService;
 
@@ -34,6 +35,9 @@ public class UserController {
 
     @Autowired
     private AuthService AuthService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @GetMapping
     public List<User> getAllUsers() {
@@ -179,6 +183,28 @@ public class UserController {
             return ResponseEntity.ok(userService.updateCurrentUserProfileImage(file));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
+        }
+    }
+
+    // Get all property managers (for landlords to assign to properties)
+    @GetMapping("/property-managers")
+    public ResponseEntity<List<Map<String, Object>>> getPropertyManagers() {
+        try {
+            List<User> managers = userRepository.findByUserType(User.UserType.PROPERTY_MANAGER);
+            List<Map<String, Object>> managerList = managers.stream()
+                    .filter(user -> Boolean.TRUE.equals(user.getIsActive()))
+                    .map(user -> Map.<String, Object>of(
+                            "id", user.getUserId(),
+                            "email", user.getEmail(),
+                            "firstName", user.getFirstName() != null ? user.getFirstName() : "",
+                            "lastName", user.getLastName() != null ? user.getLastName() : "",
+                            "name", (user.getFirstName() != null ? user.getFirstName() : "") + " " + 
+                                   (user.getLastName() != null ? user.getLastName() : "")
+                    ))
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(managerList);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 

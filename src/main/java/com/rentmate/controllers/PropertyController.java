@@ -103,12 +103,18 @@ public class PropertyController {
             @RequestBody CreatePropertyRequest request) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Only landlords can create properties
+        if (user.getUserType() != User.UserType.LANDLORD) {
+            return ResponseEntity.status(403).build();
+        }
+
         PropertyDTO created = propertyService.createProperty(user.getUserId(), request);
         return ResponseEntity.ok(created);
     }
 
     // Update an existing property.
-    // Only the property owner (landlord) or a property manager can update it.
+    // Only the property owner (landlord) or the assigned property manager can update it.
     @PutMapping("/{id}")
     public ResponseEntity<PropertyDTO> updateProperty(
             @PathVariable Long id,
@@ -116,10 +122,23 @@ public class PropertyController {
             @RequestBody CreatePropertyRequest request) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        // Property managers have permission to update any property
-        boolean isPropertyManager = user.getUserType() == User.UserType.PROPERTY_MANAGER;
+
+        // Get the property to check ownership
+        PropertyDTO property = propertyService.getPropertyById(id);
+
+        // Check if user is the landlord owner
+        boolean isOwner = user.getUserType() == User.UserType.LANDLORD && property.getLandlordId().equals(user.getUserId());
+
+        // Check if user is the assigned property manager
+        boolean isAssignedManager = user.getUserType() == User.UserType.PROPERTY_MANAGER
+                && user.getUserId().equals(property.getPropertyManagerId());
+
+        if (!isOwner && !isAssignedManager) {
+            return ResponseEntity.status(403).build();
+        }
+
         try {
-            PropertyDTO updated = propertyService.updateProperty(id, user.getUserId(), request, isPropertyManager);
+            PropertyDTO updated = propertyService.updateProperty(id, user.getUserId(), request, isAssignedManager);
             return ResponseEntity.ok(updated);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
@@ -127,16 +146,26 @@ public class PropertyController {
     }
 
     // Delete a property listing.
-    // Only the owner or property manager can delete.
+    // Only the landlord owner can delete properties.
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, String>> deleteProperty(
             @PathVariable Long id,
             @RequestHeader("X-User-Email") String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        boolean isPropertyManager = user.getUserType() == User.UserType.PROPERTY_MANAGER;
+
+        // Get the property to check ownership
+        PropertyDTO property = propertyService.getPropertyById(id);
+
+        // Only the landlord owner can delete
+        boolean isOwner = user.getUserType() == User.UserType.LANDLORD && property.getLandlordId().equals(user.getUserId());
+
+        if (!isOwner) {
+            return ResponseEntity.status(403).body(Map.of("error", "Only the property owner can delete properties"));
+        }
+
         try {
-            propertyService.deleteProperty(id, user.getUserId(), isPropertyManager);
+            propertyService.deleteProperty(id, user.getUserId(), false);
             return ResponseEntity.ok(Map.of("message", "Property deleted successfully", "propertyId", id.toString()));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -187,5 +216,43 @@ public class PropertyController {
             @RequestParam(required = false) Integer minBedrooms,
             @RequestParam(required = false) Integer maxBedrooms) {
         return ResponseEntity.ok(propertyService.searchProperties(city, propertyType, minBedrooms, maxBedrooms));
+    }
+
+    // Assign or remove a property manager from a property.
+    // Only the landlord owner can assign/remove managers.
+    @PatchMapping("/{id}/manager")
+    public ResponseEntity<PropertyDTO> assignPropertyManager(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Email") String email,
+            @RequestBody Map<String, Long> managerUpdate) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Only landlords can assign managers
+        if (user.getUserType() != User.UserType.LANDLORD) {
+            return ResponseEntity.status(403).build();
+        }
+
+        try {
+            Long managerId = managerUpdate.get("managerId");
+            PropertyDTO updated = propertyService.assignPropertyManager(id, user.getUserId(), managerId);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    // Get all properties managed by the currently logged in property manager.
+    @GetMapping("/managed")
+    public ResponseEntity<List<PropertyDTO>> getManagedProperties(@RequestHeader("X-User-Email") String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Only property managers can access this endpoint
+        if (user.getUserType() != User.UserType.PROPERTY_MANAGER) {
+            return ResponseEntity.status(403).build();
+        }
+
+        return ResponseEntity.ok(propertyService.getPropertiesByManagerId(user.getUserId()));
     }
 }

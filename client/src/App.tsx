@@ -78,6 +78,9 @@ export default function App() {
           <Route path="/property/:propertyId" element={
             currentUser ? <PropertyDetailPage /> : <Navigate to="/login" replace />
           } />
+          <Route path="/property/:propertyId/edit" element={
+            currentUser ? <PropertyDetailPage /> : <Navigate to="/login" replace />
+          } />
           <Route path="/" element={renderDashboard()} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

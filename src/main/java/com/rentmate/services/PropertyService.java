@@ -73,4 +73,10 @@ public interface PropertyService {
 
     // Search properties by filters
     List<PropertyDTO> searchProperties(String city, String propertyType, Integer minBedrooms, Integer maxBedrooms);
+
+    // Assign or remove a property manager from a property
+    PropertyDTO assignPropertyManager(Long propertyId, Long landlordId, Long managerId);
+
+    // Get all properties managed by a specific property manager
+    List<PropertyDTO> getPropertiesByManagerId(Long managerId);
 }

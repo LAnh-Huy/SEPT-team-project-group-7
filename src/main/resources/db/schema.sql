@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS properties (
     property_id BIGINT PRIMARY KEY AUTO_INCREMENT,
     landlord_id BIGINT NOT NULL,
+    property_manager_id BIGINT NULL COMMENT 'Optional property manager assigned to this property',
     property_name VARCHAR(200) NOT NULL,
     property_type ENUM('APARTMENT', 'HOUSE', 'CONDO', 'STUDIO', 'TOWNHOUSE') NOT NULL,
     address_line1 VARCHAR(255) NOT NULL,
@@ -68,9 +69,11 @@ CREATE TABLE IF NOT EXISTS properties (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     
     CONSTRAINT fk_landlord FOREIGN KEY (landlord_id) REFERENCES users(user_id),
+    CONSTRAINT fk_property_manager FOREIGN KEY (property_manager_id) REFERENCES users(user_id) ON DELETE SET NULL,
     INDEX idx_availability (availability_status),
     INDEX idx_location (city, state_province),
-    INDEX idx_rent_range (monthly_rent)
+    INDEX idx_rent_range (monthly_rent),
+    INDEX idx_property_manager (property_manager_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
