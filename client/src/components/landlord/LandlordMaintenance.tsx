@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogPortal, DialogOverlay } from '../ui/dialog';
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Textarea } from '../ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { 
   Wrench, 
   Clock, 
@@ -16,9 +19,14 @@ import {
   XCircle,
   Play,
   X,
-  Eye
+  Eye,
+  Image as ImageIcon,
+  ChevronLeft,
+  ChevronRight,
+  ZoomIn,
+  UserPlus
 } from 'lucide-react';
-import { api, MaintenanceRequestDTO } from '../../lib/api';
+import { api, MaintenanceRequestDTO, MaintenanceImageDTO, PropertyManagerDTO, API_BASE_URL } from '../../lib/api';
 
 interface LandlordMaintenanceProps {
   userEmail: string;
@@ -33,7 +41,34 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
   const [editableNotes, setEditableNotes] = useState('');
   const [updating, setUpdating] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [requestImages, setRequestImages] = useState<MaintenanceImageDTO[]>([]);
+  const [loadingImages, setLoadingImages] = useState(false);
+  const [showImageLightbox, setShowImageLightbox] = useState(false);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  
+  // Property manager assignment state
+  const [propertyManagers, setPropertyManagers] = useState<PropertyManagerDTO[]>([]);
+  const [selectedAssignee, setSelectedAssignee] = useState<string>('');
+  const [loadingPropertyManagers, setLoadingPropertyManagers] = useState(false);
+  const [assigning, setAssigning] = useState(false);
 
+  // Open image lightbox
+  const openImageLightbox = (index: number) => {
+    setSelectedImageIndex(index);
+    setShowImageLightbox(true);
+  };
+
+  // Navigate to previous image
+  const prevImage = () => {
+    setSelectedImageIndex((prev) => (prev > 0 ? prev - 1 : requestImages.length - 1));
+  };
+
+  // Navigate to next image
+  const nextImage = () => {
+    setSelectedImageIndex((prev) => (prev < requestImages.length - 1 ? prev + 1 : 0));
+  };
+
+  // Fetch maintenance requests
   const fetchRequests = async () => {
     try {
       setLoading(true);
@@ -52,11 +87,45 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
     fetchRequests();
   }, [userEmail]);
 
+  // Fetch property managers for assignment dropdown
+  const fetchPropertyManagers = async () => {
+    try {
+      setLoadingPropertyManagers(true);
+      const data = await api.users.getPropertyManagers();
+      setPropertyManagers(data);
+    } catch (err) {
+      console.error('Error fetching property managers:', err);
+      setPropertyManagers([]);
+    } finally {
+      setLoadingPropertyManagers(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPropertyManagers();
+  }, []);
+
+  // Fetch images for a request
+  const fetchImages = async (requestId: number) => {
+    try {
+      setLoadingImages(true);
+      const images = await api.maintenance.getImages(requestId, userEmail);
+      setRequestImages(images);
+    } catch (err) {
+      console.error('Error fetching images:', err);
+      setRequestImages([]);
+    } finally {
+      setLoadingImages(false);
+    }
+  };
+
+  // Calculate stats
   const submittedCount = requests.filter(r => r.status === 'SUBMITTED').length;
   const inProgressCount = requests.filter(r => r.status === 'IN_PROGRESS').length;
   const completedCount = requests.filter(r => r.status === 'COMPLETED').length;
   const highPriorityCount = requests.filter(r => (r.priority === 'HIGH' || r.priority === 'URGENT') && r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
 
+  // Handle cancel request (from list view)
   const handleCancelRequest = async (requestId: number, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!confirm('Are you sure you want to cancel this request?')) return;
@@ -76,13 +145,47 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
     }
   };
 
+  // Handle opening details dialog
   const handleOpenDetails = (request: MaintenanceRequestDTO, e: React.MouseEvent) => {
     e.stopPropagation();
     setSelectedRequest(request);
     setEditableNotes(request.notes || '');
+    setSelectedAssignee(request.assignedToId?.toString() || ''); // Set current assignee
+    setRequestImages([]); // Clear previous images
     setShowDetailsDialog(true);
+    fetchImages(request.requestId); // Fetch images for this request
   };
 
+  // Handle assigning request to a property manager
+  const handleAssignRequest = async () => {
+    if (!selectedRequest || !selectedAssignee) return;
+    
+    try {
+      setAssigning(true);
+      await api.maintenance.updateStatus(selectedRequest.requestId, userEmail, {
+        assignedToId: parseInt(selectedAssignee),
+        notes: editableNotes || selectedRequest.notes
+      });
+      await fetchRequests();
+      // Update the selected request with new assignee info
+      const assignedManager = propertyManagers.find(pm => pm.id.toString() === selectedAssignee);
+      if (assignedManager) {
+        setSelectedRequest({
+          ...selectedRequest,
+          assignedToId: assignedManager.id,
+          assignedToName: assignedManager.fullName.trim()
+        });
+      }
+      alert('Request assigned successfully');
+    } catch (err) {
+      console.error('Error assigning request:', err);
+      alert('Failed to assign request');
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  // Handle start work action (set status to IN_PROGRESS)
   const handleStartWork = async () => {
     if (!selectedRequest) return;
     
@@ -104,6 +207,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
     }
   };
 
+  // Handle mark complete action (from dialog)
   const handleMarkComplete = async () => {
     if (!selectedRequest) return;
     
@@ -144,6 +248,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
     }
   };
 
+  // Handle save notes only (for IN_PROGRESS status)
   const handleSaveNotes = async () => {
     if (!selectedRequest) return;
     
@@ -161,6 +266,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
     }
   };
 
+  // Get status styling
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'SUBMITTED':
@@ -176,6 +282,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
     }
   };
 
+  // Get priority styling
   const getPriorityBadge = (priority: string) => {
     switch (priority) {
       case 'URGENT':
@@ -191,6 +298,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
     }
   };
 
+  // Format date
   const formatDate = (dateString: string | undefined) => {
     if (!dateString) return 'N/A';
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -226,6 +334,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
 
   return (
     <div className="space-y-6">
+      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
@@ -276,6 +385,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
         </Card>
       </div>
 
+      {/* High Priority Requests */}
       {highPriorityCount > 0 && (
         <Card className="border-red-200 bg-red-50">
           <CardHeader>
@@ -303,6 +413,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
                       <div className="flex flex-col gap-2 items-end">
                         {getStatusBadge(request.status)}
                         <span className="text-xs text-gray-500">{formatDate(request.submittedDate)}</span>
+                        {/* Action Buttons */}
                         {request.status === 'SUBMITTED' && (
                           <div className="flex gap-2 mt-2">
                             <Button 
@@ -359,6 +470,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
         </Card>
       )}
 
+      {/* All Requests */}
       <Card>
         <CardHeader>
           <CardTitle>All Maintenance Requests</CardTitle>
@@ -401,9 +513,16 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
                           <Calendar className="w-4 h-4" />
                           {formatDate(request.submittedDate)}
                         </span>
+                        {request.assignedToName && (
+                          <span className="flex items-center gap-1 text-indigo-600">
+                            <UserPlus className="w-4 h-4" />
+                            {request.assignedToName}
+                          </span>
+                        )}
                       </div>
                     </div>
                     
+                    {/* Action Buttons */}
                     <div className="ml-4 flex gap-2">
                       {request.status === 'SUBMITTED' && (
                         <>
@@ -470,8 +589,19 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
         </CardContent>
       </Card>
 
-      <Dialog open={showDetailsDialog} onOpenChange={setShowDetailsDialog}>
-        <DialogContent className="max-w-2xl">
+      {/* Request Details Dialog */}
+      <Dialog 
+        open={showDetailsDialog} 
+        onOpenChange={(open) => {
+          // Don't close the dialog if the image lightbox is open
+          if (!open && showImageLightbox) {
+            return;
+          }
+          setShowDetailsDialog(open);
+        }}
+        modal={!showImageLightbox}
+      >
+        <DialogContent className={`max-w-2xl max-h-[90vh] overflow-y-auto ${showImageLightbox ? 'pointer-events-none' : ''}`}>
           <DialogHeader>
             <DialogTitle>Maintenance Request Details</DialogTitle>
             <DialogDescription>
@@ -533,13 +663,62 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
                 )}
               </div>
 
-              {selectedRequest.assignedToName && (
+              {/* Assignment Section - Editable for SUBMITTED and IN_PROGRESS */}
+              {(selectedRequest.status === 'SUBMITTED' || selectedRequest.status === 'IN_PROGRESS') ? (
+                <div className="border rounded-lg p-4 bg-gray-50">
+                  <p className="text-gray-500 text-sm mb-2 flex items-center gap-2">
+                    <UserPlus className="w-4 h-4" />
+                    Assign to Property Manager
+                  </p>
+                  <div className="flex gap-2 items-center">
+                    <Select
+                      value={selectedAssignee}
+                      onValueChange={setSelectedAssignee}
+                    >
+                      <SelectTrigger className="w-full bg-white">
+                        <SelectValue placeholder={loadingPropertyManagers ? "Loading..." : "Select a property manager"} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unassigned">-- Unassigned --</SelectItem>
+                        {propertyManagers.map((pm) => (
+                          <SelectItem key={pm.id} value={pm.id.toString()}>
+                            {pm.fullName.trim() || pm.email}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      onClick={handleAssignRequest}
+                      disabled={assigning || !selectedAssignee || selectedAssignee === 'unassigned'}
+                      size="sm"
+                      variant="outline"
+                    >
+                      {assigning ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        'Assign'
+                      )}
+                    </Button>
+                  </div>
+                  {selectedRequest.assignedToName && (
+                    <p className="text-sm text-green-600 mt-2">
+                      Currently assigned to: <span className="font-medium">{selectedRequest.assignedToName}</span>
+                    </p>
+                  )}
+                  {propertyManagers.length === 0 && !loadingPropertyManagers && (
+                    <p className="text-sm text-gray-500 mt-2 italic">
+                      No property managers available. Register property managers to enable assignment.
+                    </p>
+                  )}
+                </div>
+              ) : selectedRequest.assignedToName ? (
                 <div>
                   <p className="text-gray-500 text-sm">Assigned To</p>
                   <p className="font-medium">{selectedRequest.assignedToName}</p>
                 </div>
-              )}
+              ) : null}
 
+              {/* Notes Section - Editable for SUBMITTED and IN_PROGRESS */}
               {(selectedRequest.status === 'SUBMITTED' || selectedRequest.status === 'IN_PROGRESS') ? (
                 <div>
                   <p className="text-gray-500 text-sm mb-2">Notes</p>
@@ -558,6 +737,50 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
                 </div>
               ) : null}
 
+              {/* Images Section */}
+              <div>
+                <p className="text-gray-500 text-sm mb-2">Attached Images</p>
+                {loadingImages ? (
+                  <div className="flex items-center justify-center p-4">
+                    <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+                  </div>
+                ) : requestImages.length > 0 ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                    {requestImages.map((image, index) => (
+                      <div 
+                        key={image.imageId} 
+                        className="relative group cursor-pointer"
+                        onClick={() => openImageLightbox(index)}
+                      >
+                        <img
+                          src={`${API_BASE_URL}/api/maintenance/${selectedRequest.requestId}/images/${image.imageId}/download?email=${encodeURIComponent(userEmail)}`}
+                          alt={image.imageDescription || 'Maintenance image'}
+                          className="w-full h-32 object-cover rounded-lg border bg-gray-100 transition-transform hover:scale-105"
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            target.style.display = 'none';
+                            const parent = target.parentElement;
+                            if (parent && !parent.querySelector('.error-placeholder')) {
+                              const placeholder = document.createElement('div');
+                              placeholder.className = 'error-placeholder w-full h-32 flex items-center justify-center bg-gray-100 rounded-lg border text-gray-400 text-xs';
+                              placeholder.innerHTML = '<span>Image unavailable</span>';
+                              parent.insertBefore(placeholder, target);
+                            }
+                          }}
+                        />
+                        {/* Zoom icon overlay on hover */}
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors rounded-lg flex items-center justify-center">
+                          <ZoomIn className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-gray-400 text-sm italic">No images attached</p>
+                )}
+              </div>
+
+              {/* Action Buttons based on status */}
               <div className="flex gap-2 pt-4 border-t">
                 {selectedRequest.status === 'SUBMITTED' && (
                   <>
@@ -587,7 +810,7 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
                     <Button 
                       onClick={handleMarkComplete}
                       disabled={updating}
-                      className="bg-green-600 hover:bg-green-700"
+                      className="bg-green-600 hover:bg-green-700 text-white"
                     >
                       {updating ? (
                         <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -618,6 +841,80 @@ export function LandlordMaintenance({ userEmail }: LandlordMaintenanceProps) {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Image Lightbox - Portal to render above everything */}
+      {showImageLightbox && requestImages.length > 0 && selectedRequest && createPortal(
+        <div 
+          className="fixed inset-0 flex items-center justify-center"
+          style={{ zIndex: 99999, pointerEvents: 'auto' }}
+        >
+          {/* Solid dark overlay - clicking this closes the lightbox */}
+          <div 
+            className="absolute inset-0 cursor-pointer"
+            style={{ backgroundColor: 'rgba(0, 0, 0, 0.95)', pointerEvents: 'auto' }}
+            onClick={() => setShowImageLightbox(false)}
+          />
+          
+          {/* Popup container */}
+          <div 
+            className="relative bg-gray-900 rounded-xl shadow-2xl p-4 flex flex-col border border-gray-700"
+            style={{ zIndex: 100000, maxWidth: '90vw', maxHeight: '85vh', pointerEvents: 'auto' }}
+          >
+            {/* Header with close button and counter */}
+            <div className="flex items-center justify-between mb-3">
+              <div className="px-3 py-1 rounded-full bg-gray-700 text-white text-sm font-medium">
+                Image {selectedImageIndex + 1} of {requestImages.length}
+              </div>
+              {/* Close button - white background, black X, very visible */}
+              <button
+                type="button"
+                onClick={() => setShowImageLightbox(false)}
+                className="p-2 rounded-full bg-white hover:bg-gray-200 transition-colors shadow-lg cursor-pointer"
+              >
+                <X className="w-6 h-6 text-black" />
+              </button>
+            </div>
+
+            {/* Image container with navigation arrows OUTSIDE */}
+            <div className="flex items-center gap-4">
+              {/* Previous button - LEFT of image, white bg, black arrow */}
+              {requestImages.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedImageIndex((prev) => (prev > 0 ? prev - 1 : requestImages.length - 1))}
+                  className="flex-shrink-0 p-3 rounded-full bg-white hover:bg-gray-200 transition-colors shadow-lg cursor-pointer"
+                >
+                  <ChevronLeft className="w-8 h-8 text-black" />
+                </button>
+              ) : (
+                <div className="w-14" /> 
+              )}
+
+              {/* Main image */}
+              <img
+                src={`${API_BASE_URL}/api/maintenance/${selectedRequest.requestId}/images/${requestImages[selectedImageIndex]?.imageId}/download?email=${encodeURIComponent(userEmail)}`}
+                alt={requestImages[selectedImageIndex]?.imageDescription || 'Maintenance image'}
+                className="max-h-[65vh] object-contain rounded-lg"
+                style={{ maxWidth: 'calc(90vw - 160px)' }}
+              />
+
+              {/* Next button - RIGHT of image, white bg, black arrow */}
+              {requestImages.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedImageIndex((prev) => (prev < requestImages.length - 1 ? prev + 1 : 0))}
+                  className="flex-shrink-0 p-3 rounded-full bg-white hover:bg-gray-200 transition-colors shadow-lg cursor-pointer"
+                >
+                  <ChevronRight className="w-8 h-8 text-black" />
+                </button>
+              ) : (
+                <div className="w-14" />
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

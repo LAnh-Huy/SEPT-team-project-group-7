@@ -5,12 +5,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Home, MessageSquare, Wrench, FileText, CreditCard, LogOut, Search } from 'lucide-react';
 import { PropertySearch } from './PropertySearch';
-import { PaymentHistory } from './PaymentHistory';
+import { PaymentTracker } from './tenant/PaymentTracker';
 import { TenantMaintenance } from './tenant/TenantMaintenance';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
-import { mockPayments, mockProperties } from '../lib/mockData';
-import { api } from '../lib/api';
+import { NotificationPanel } from './NotificationPanel';
+import { mockProperties } from '../lib/mockData';
+import { api, PaymentSummaryDTO } from '../lib/api';
 
 // Logo import - file at src/styles/RentMateLogo.png
 import RentMateLogo from '../styles/RentMateLogo.png';
@@ -23,24 +24,26 @@ interface TenantDashboardProps {
 export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
   const [pendingMaintenanceCount, setPendingMaintenanceCount] = useState(0);
+  const [paymentSummary, setPaymentSummary] = useState<PaymentSummaryDTO | null>(null);
 
   const currentProperty = mockProperties[0];
-  const tenantPayments = mockPayments;
 
-  const nextPayment = tenantPayments.find(p => p.status === 'pending');
-
-  // Fetch pending maintenance count
+  // Fetch pending maintenance count and payment summary
   useEffect(() => {
-    const fetchMaintenanceCount = async () => {
+    const fetchData = async () => {
       try {
-        const requests = await api.maintenance.getMyRequests(user.email);
+        const [requests, summary] = await Promise.all([
+          api.maintenance.getTenantRequests(user.email),
+          api.payments.getTenantSummary(user.email).catch(() => null),
+        ]);
         const pending = requests.filter(r => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
         setPendingMaintenanceCount(pending);
+        setPaymentSummary(summary);
       } catch (err) {
-        console.error('Error fetching maintenance count:', err);
+        console.error('Error fetching dashboard data:', err);
       }
     };
-    fetchMaintenanceCount();
+    fetchData();
   }, [user.email]);
 
   return (
@@ -62,8 +65,9 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
             />
           </a>
 
-          {/* Right side: Welcome + Logout */}
+          {/* Right side: Notifications + Welcome + Logout */}
           <div className="flex items-center gap-4">
+            <NotificationPanel userEmail={user.email} />
             <span className="text-sm text-gray-600">Welcome, {user.name}</span>
             <Button variant="outline" size="sm" onClick={onLogout}>
               <LogOut className="w-4 h-4 mr-2" />
@@ -136,13 +140,17 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
                   <CardDescription>Upcoming rent due</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  {nextPayment ? (
+                  {paymentSummary && paymentSummary.pendingCount > 0 ? (
                     <>
-                      <p className="text-2xl">${nextPayment.amount}</p>
+                      <p className="text-2xl">${paymentSummary.totalPending.toLocaleString()}</p>
                       <p className="text-sm text-gray-600 mt-2">
-                        Due: {new Date(nextPayment.dueDate).toLocaleDateString()}
+                        {paymentSummary.pendingCount} pending payment(s)
                       </p>
-                      <Button className="mt-4 w-full" size="sm">
+                      <Button 
+                        className="mt-4 w-full" 
+                        size="sm"
+                        onClick={() => setActiveTab('payments')}
+                      >
                         Pay Now
                       </Button>
                     </>
@@ -226,7 +234,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
             <PropertySearch />
           </TabsContent>
           <TabsContent value="payments">
-            <PaymentHistory payments={tenantPayments} userRole="tenant" />
+            <PaymentTracker userEmail={user.email} />
           </TabsContent>
           <TabsContent value="maintenance">
             <TenantMaintenance userEmail={user.email} />

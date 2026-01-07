@@ -2,6 +2,7 @@ package com.rentmate;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 // This is the main entry point for the entire RentMate backend application.
 // When you run this, Spring Boot starts up the web server and loads all the components.
@@ -21,6 +22,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 //
 // To run: either use "mvn spring-boot:run" in terminal or run this main method in your IDE.
 @SpringBootApplication
+@EnableScheduling
 public class RentMateApplication {
 
     public static void main(String[] args) {

@@ -83,5 +83,31 @@ public interface MaintenanceRequestRepository extends JpaRepository<MaintenanceR
            "AND (m.priority = 'HIGH' OR m.priority = 'URGENT') AND m.status != 'COMPLETED' AND m.status != 'CANCELLED' " +
            "ORDER BY m.createdAt DESC")
     List<MaintenanceRequest> findHighPriorityByLandlordId(@Param("landlordId") Long landlordId);
+    
+    /**
+     * Find a maintenance request by ID with eager fetching of tenant and landlord
+     */
+    @Query("SELECT m FROM MaintenanceRequest m " +
+           "JOIN FETCH m.tenant " +
+           "JOIN FETCH m.landlord " +
+           "WHERE m.requestId = :requestId")
+    java.util.Optional<MaintenanceRequest> findByIdWithUsers(@Param("requestId") Long requestId);
+    
+    /**
+     * Find all maintenance requests assigned to a specific user (property manager)
+     */
+    List<MaintenanceRequest> findByAssignedToUserIdOrderByCreatedAtDesc(Long assignedToUserId);
+    
+    /**
+     * Count pending requests assigned to a specific user
+     */
+    @Query("SELECT COUNT(m) FROM MaintenanceRequest m WHERE m.assignedTo.userId = :userId AND m.status = 'SUBMITTED'")
+    long countPendingByAssignedToId(@Param("userId") Long userId);
+    
+    /**
+     * Count in-progress requests assigned to a specific user
+     */
+    @Query("SELECT COUNT(m) FROM MaintenanceRequest m WHERE m.assignedTo.userId = :userId AND m.status = 'IN_PROGRESS'")
+    long countInProgressByAssignedToId(@Param("userId") Long userId);
 }
 

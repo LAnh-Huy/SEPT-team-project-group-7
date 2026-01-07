@@ -55,6 +55,9 @@ public class MaintenanceRequestDTO {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     
+    // Image count (for display purposes - actual images fetched separately)
+    private Integer imageCount;
+    
     /**
      * Convert entity to DTO
      */

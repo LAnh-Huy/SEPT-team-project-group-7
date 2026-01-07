@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rentmate.enums.*;
 import com.rentmate.services.MaintenanceRequestService;
+import com.rentmate.services.NotificationService;
 import com.rentmate.dto.maintenance.*;
 import com.rentmate.models.Property;
 import com.rentmate.repositories.PropertyRepository;
@@ -30,6 +31,9 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
     
     @Autowired
     private PropertyRepository propertyRepository;
+    
+    @Autowired
+    private NotificationService notificationService;
     
     @Override
     public MaintenanceRequestDTO createRequest(String tenantEmail, CreateMaintenanceRequestDTO request) {
@@ -70,6 +74,10 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         }
         
         MaintenanceRequest saved = maintenanceRequestRepository.save(maintenanceRequest);
+        
+        // Notify landlord about new maintenance request
+        notificationService.notifyNewMaintenanceRequest(saved.getRequestId());
+        
         return MaintenanceRequestDTO.fromEntity(saved);
     }
     
@@ -137,6 +145,11 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
         // Update status
         if (update.getStatus() != null) {
             ProgressStatus newStatus = ProgressStatus.valueOf(update.getStatus().toUpperCase());
+            ProgressStatus oldStatus = request.getStatus();
+            
+            // Validate status transition
+            validateStatusTransition(oldStatus, newStatus);
+            
             request.setStatus(newStatus);
             
             // Set timestamps based on status
@@ -145,6 +158,32 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
             } else if (newStatus == ProgressStatus.COMPLETED) {
                 request.setCompletedDate(LocalDateTime.now());
             }
+            
+            // Notify tenant about status change (save first to ensure we have the ID)
+            MaintenanceRequest savedRequest = maintenanceRequestRepository.save(request);
+            notificationService.notifyMaintenanceStatusChange(
+                    savedRequest.getRequestId(),
+                    oldStatus.name(),
+                    newStatus.name()
+            );
+            
+            // Continue with additional updates (assign, notes)
+            if (update.getAssignedToId() != null) {
+                User assignee = userRepository.findById(update.getAssignedToId())
+                        .orElseThrow(() -> new RuntimeException("Assigned user not found"));
+                savedRequest.setAssignedTo(assignee);
+                // Notify property manager of assignment
+                if (assignee.getUserType() == User.UserType.PROPERTY_MANAGER) {
+                    notificationService.notifyPropertyManagerAssignment(savedRequest.getRequestId(), assignee.getUserId());
+                }
+            }
+            
+            if (update.getNotes() != null && !update.getNotes().isEmpty()) {
+                String existingNotes = savedRequest.getNotes() != null ? savedRequest.getNotes() + "\n" : "";
+                savedRequest.setNotes(existingNotes + "[" + LocalDateTime.now() + "] " + update.getNotes());
+            }
+            
+            return MaintenanceRequestDTO.fromEntity(maintenanceRequestRepository.save(savedRequest));
         }
         
         // Assign to user if provided
@@ -152,6 +191,10 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
             User assignee = userRepository.findById(update.getAssignedToId())
                     .orElseThrow(() -> new RuntimeException("Assigned user not found"));
             request.setAssignedTo(assignee);
+            // Notify property manager of assignment
+            if (assignee.getUserType() == User.UserType.PROPERTY_MANAGER) {
+                notificationService.notifyPropertyManagerAssignment(request.getRequestId(), assignee.getUserId());
+            }
         }
         
         // Add notes if provided
@@ -202,5 +245,68 @@ public class MaintenanceRequestServiceImpl implements MaintenanceRequestService 
                 .stream()
                 .map(MaintenanceRequestDTO::fromEntity)
                 .collect(Collectors.toList());
+    }
+    
+    @Override
+    public List<MaintenanceRequestDTO> getRequestsByAssigneeEmail(String email) {
+        User assignee = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        
+        return maintenanceRequestRepository.findByAssignedToUserIdOrderByCreatedAtDesc(assignee.getUserId())
+                .stream()
+                .map(MaintenanceRequestDTO::fromEntity)
+                .collect(Collectors.toList());
+    }
+    
+    @Override
+    public long countPendingForAssignee(String email) {
+        User assignee = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return maintenanceRequestRepository.countPendingByAssignedToId(assignee.getUserId());
+    }
+    
+    @Override
+    public long countInProgressForAssignee(String email) {
+        User assignee = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return maintenanceRequestRepository.countInProgressByAssignedToId(assignee.getUserId());
+    }
+    
+    /**
+     * Validates that a status transition is allowed.
+     * Valid transitions:
+     * - SUBMITTED → IN_PROGRESS, CANCELLED
+     * - IN_PROGRESS → COMPLETED, CANCELLED
+     * - COMPLETED → (no transitions allowed)
+     * - CANCELLED → SUBMITTED (re-open)
+     */
+    private void validateStatusTransition(ProgressStatus oldStatus, ProgressStatus newStatus) {
+        if (oldStatus == newStatus) {
+            return; // No change
+        }
+        
+        boolean isValid = false;
+        
+        switch (oldStatus) {
+            case SUBMITTED:
+                isValid = (newStatus == ProgressStatus.IN_PROGRESS || newStatus == ProgressStatus.CANCELLED);
+                break;
+            case IN_PROGRESS:
+                isValid = (newStatus == ProgressStatus.COMPLETED || newStatus == ProgressStatus.CANCELLED);
+                break;
+            case COMPLETED:
+                isValid = false; // Cannot transition from completed
+                break;
+            case CANCELLED:
+                isValid = (newStatus == ProgressStatus.SUBMITTED); // Allow re-opening
+                break;
+        }
+        
+        if (!isValid) {
+            throw new RuntimeException(String.format(
+                    "Invalid status transition: Cannot change from %s to %s",
+                    oldStatus.name(), newStatus.name()
+            ));
+        }
     }
 }

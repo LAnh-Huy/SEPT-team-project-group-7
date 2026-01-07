@@ -141,6 +141,57 @@ public class MaintenanceRequestController {
         return ResponseEntity.ok(requests);
     }
 
+    // Get maintenance requests assigned to the current property manager
+    @GetMapping("/assigned")
+    public ResponseEntity<?> getAssignedRequests(
+            @RequestHeader(value = "X-User-Email", required = false) String headerEmail,
+            @RequestParam(required = false) String email) {
+        try {
+            String userEmail = getEmail(headerEmail, email);
+            if (userEmail == null || userEmail.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+            }
+            List<MaintenanceRequestDTO> requests = maintenanceRequestService.getRequestsByAssigneeEmail(userEmail);
+            return ResponseEntity.ok(requests);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // Get count of pending requests assigned to property manager
+    @GetMapping("/assigned/pending-count")
+    public ResponseEntity<?> getAssignedPendingCount(
+            @RequestHeader(value = "X-User-Email", required = false) String headerEmail,
+            @RequestParam(required = false) String email) {
+        try {
+            String userEmail = getEmail(headerEmail, email);
+            if (userEmail == null || userEmail.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+            }
+            long count = maintenanceRequestService.countPendingForAssignee(userEmail);
+            return ResponseEntity.ok(Map.of("count", count, "pendingCount", count));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // Get count of in-progress requests assigned to property manager
+    @GetMapping("/assigned/in-progress-count")
+    public ResponseEntity<?> getAssignedInProgressCount(
+            @RequestHeader(value = "X-User-Email", required = false) String headerEmail,
+            @RequestParam(required = false) String email) {
+        try {
+            String userEmail = getEmail(headerEmail, email);
+            if (userEmail == null || userEmail.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
+            }
+            long count = maintenanceRequestService.countInProgressForAssignee(userEmail);
+            return ResponseEntity.ok(Map.of("count", count, "inProgressCount", count));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // Get high priority requests for landlord
     @GetMapping("/landlord/high-priority")
     public ResponseEntity<?> getLandlordHighPriorityRequests(

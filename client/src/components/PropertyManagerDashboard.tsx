@@ -5,11 +5,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Home, MessageSquare, Wrench, FileText, Building2, LogOut, AlertCircle, Loader2 } from 'lucide-react';
 import { AllProperties } from './property-manager/AllProperties';
-import { MaintenanceRequestForm } from './MaintenanceRequestForm';
+import { AllMaintenance } from './property-manager/AllMaintenance';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
-import { mockMaintenanceRequests } from '../lib/mockData';
-import { api, PropertyDTO } from '../lib/api';
+import { NotificationPanel } from './NotificationPanel';
+import { api, PropertyDTO, MaintenanceRequestDTO } from '../lib/api';
 
 interface PropertyManagerDashboardProps {
   user: User;
@@ -19,30 +19,39 @@ interface PropertyManagerDashboardProps {
 export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
+  const [maintenanceRequests, setMaintenanceRequests] = useState<MaintenanceRequestDTO[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Fetch all properties from API
+  // Fetch all properties and assigned maintenance requests from API
   useEffect(() => {
-    const fetchProperties = async () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
-        const data = await api.properties.getAll();
-        setProperties(data);
+        const [propertiesData, maintenanceData] = await Promise.all([
+          api.properties.getAll(),
+          api.maintenance.getAssignedRequests(user.email)
+        ]);
+        setProperties(propertiesData);
+        setMaintenanceRequests(maintenanceData);
       } catch (err) {
-        console.error('Error fetching properties:', err);
+        console.error('Error fetching data:', err);
       } finally {
         setLoading(false);
       }
     };
-    fetchProperties();
-  }, []);
+    fetchData();
+  }, [user.email]);
   
   // Use real property data for stats
   const managedProperties = properties;
-  const allRequests = mockMaintenanceRequests;
-  const pendingRequests = allRequests.filter(r => r.status === 'pending').length;
-  const inProgressRequests = allRequests.filter(r => r.status === 'in-progress').length;
-  const completedToday = allRequests.filter(r => r.status === 'completed' && r.updatedAt === new Date().toISOString().split('T')[0]).length;
+  const allRequests = maintenanceRequests;
+  const pendingRequests = allRequests.filter(r => r.status?.toUpperCase() === 'SUBMITTED').length;
+  const inProgressRequests = allRequests.filter(r => r.status?.toUpperCase() === 'IN_PROGRESS').length;
+  const completedToday = allRequests.filter(r => {
+    if (r.status?.toUpperCase() !== 'COMPLETED') return false;
+    const today = new Date().toISOString().split('T')[0];
+    return r.completedDate?.startsWith(today) || r.updatedAt?.startsWith(today);
+  }).length;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -60,6 +69,7 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
               </div>
             </div>
             <div className="flex items-center gap-4">
+              <NotificationPanel userEmail={user.email} />
               <span className="text-sm text-gray-600">Welcome, {user.name}</span>
               <Button variant="outline" size="sm" onClick={onLogout}>
                 <LogOut className="w-4 h-4 mr-2" />
@@ -153,9 +163,9 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
               <CardContent>
                 <div className="space-y-3">
                   {allRequests
-                    .filter(r => r.priority === 'high' && r.status !== 'completed')
+                    .filter(r => (r.priority?.toUpperCase() === 'HIGH' || r.priority?.toUpperCase() === 'URGENT') && r.status?.toUpperCase() !== 'COMPLETED')
                     .map((request) => (
-                      <div key={request.id} className="flex items-start gap-3 p-4 border border-red-200 rounded-lg bg-red-50">
+                      <div key={request.requestId} className="flex items-start gap-3 p-4 border border-red-200 rounded-lg bg-red-50">
                         <AlertCircle className="w-5 h-5 text-red-600 mt-0.5" />
                         <div className="flex-1">
                           <h3 className="text-sm">{request.title}</h3>
@@ -189,14 +199,14 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
                 <CardContent>
                   <div className="space-y-3">
                     {allRequests.slice(0, 4).map((request) => (
-                      <div key={request.id} className="flex items-center justify-between p-3 border rounded-lg">
+                      <div key={request.requestId} className="flex items-center justify-between p-3 border rounded-lg">
                         <div className="flex-1">
                           <p className="text-sm">{request.title}</p>
                           <p className="text-xs text-gray-600">{request.propertyAddress}</p>
                         </div>
                         <span className={`text-xs px-2 py-1 rounded-full ${
-                          request.status === 'completed' ? 'bg-green-100 text-green-700' :
-                          request.status === 'in-progress' ? 'bg-blue-100 text-blue-700' :
+                          request.status?.toUpperCase() === 'COMPLETED' ? 'bg-green-100 text-green-700' :
+                          request.status?.toUpperCase() === 'IN_PROGRESS' ? 'bg-blue-100 text-blue-700' :
                           'bg-orange-100 text-orange-700'
                         }`}>
                           {request.status}
@@ -249,7 +259,7 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
 
           {/* Maintenance Tab */}
           <TabsContent value="maintenance">
-            <MaintenanceRequestForm requests={allRequests} userRole="property-manager" />
+            <AllMaintenance userEmail={user.email} />
           </TabsContent>
 
           {/* Properties Tab */}
