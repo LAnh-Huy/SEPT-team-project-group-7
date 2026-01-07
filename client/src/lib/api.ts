@@ -77,11 +77,12 @@ export const ENDPOINTS = {
   users: {
     profile: '/api/users/profile',
     update: '/api/users/update',
+    propertyManagers: '/user/property-managers',
   },
   // Admin endpoints
   admin: {
     users: {
-      list: '/api/user/admin/all',
+      list: '/user/admin/all',
       get: (userId: number) => `/api/user/admin/${userId}`,
       update: (userId: number) => `/api/user/admin/${userId}`,
       delete: (userId: number) => `/api/user/admin/${userId}`,
@@ -112,6 +113,9 @@ export const ENDPOINTS = {
     tenant: '/api/maintenance/tenant',
     landlord: '/api/maintenance/landlord',
     all: '/api/maintenance/all',
+    assigned: '/api/maintenance/assigned',
+    assignedPendingCount: '/api/maintenance/assigned/pending-count',
+    assignedInProgressCount: '/api/maintenance/assigned/in-progress-count',
     property: (propertyId: number) => `/api/maintenance/property/${propertyId}`,
     single: (requestId: number) => `/api/maintenance/${requestId}`,
     status: (requestId: number) => `/api/maintenance/${requestId}/status`,
@@ -119,6 +123,25 @@ export const ENDPOINTS = {
     cancel: (requestId: number) => `/api/maintenance/${requestId}/cancel`,
     highPriority: '/api/maintenance/landlord/high-priority',
     pendingCount: '/api/maintenance/landlord/pending-count',
+    // Images
+    images: (requestId: number) => `/api/maintenance/${requestId}/images`,
+    imageDelete: (requestId: number, imageId: number) => `/api/maintenance/${requestId}/images/${imageId}`,
+    // Reminders
+    reminders: '/api/maintenance/reminders',
+    upcomingReminders: '/api/maintenance/reminders/upcoming',
+    remindersByRequest: (requestId: number) => `/api/maintenance/reminders/request/${requestId}`,
+    reminderDelete: (reminderId: number) => `/api/maintenance/reminders/${reminderId}`,
+  },
+  // Notification endpoints
+  notifications: {
+    base: '/api/notifications',
+    unread: '/api/notifications/unread',
+    unreadCount: '/api/notifications/unread/count',
+    recent: '/api/notifications/recent',
+    byType: (type: string) => `/api/notifications/type/${type}`,
+    markAsRead: (notificationId: number) => `/api/notifications/${notificationId}/read`,
+    markAllAsRead: '/api/notifications/read-all',
+    delete: (notificationId: number) => `/api/notifications/${notificationId}`,
   },
   // Message endpoints
   messages: {
@@ -134,6 +157,27 @@ export const ENDPOINTS = {
     markConversationAsRead: '/api/messages/conversation/read',
     single: (messageId: number) => `/api/messages/${messageId}`,
     delete: (messageId: number) => `/api/messages/${messageId}`,
+  },
+  // Payment endpoints (PBI AB1, AB3, AB5, AB9, AB10, AB11)
+  payments: {
+    // Tenant endpoints
+    tenant: '/api/payments/tenant',
+    tenantPending: '/api/payments/tenant/pending',
+    tenantSummary: '/api/payments/tenant/summary',
+    confirm: (paymentId: number) => `/api/payments/${paymentId}/confirm`,
+    uploadProof: (paymentId: number) => `/api/payments/${paymentId}/proof`,
+    // Landlord endpoints
+    landlord: '/api/payments/landlord',
+    landlordByTenant: (tenantId: number) => `/api/payments/landlord/tenant/${tenantId}`,
+    landlordPending: '/api/payments/landlord/pending',
+    landlordOverdue: '/api/payments/landlord/overdue',
+    landlordLate: '/api/payments/landlord/late',
+    landlordSummary: '/api/payments/landlord/summary',
+    landlordLateCount: '/api/payments/landlord/late-count',
+    markPaid: (paymentId: number) => `/api/payments/${paymentId}/mark-paid`,
+    markLate: (paymentId: number) => `/api/payments/${paymentId}/mark-late`,
+    // Common endpoints
+    single: (paymentId: number) => `/api/payments/${paymentId}`,
   },
 } as const;
 
@@ -238,6 +282,17 @@ export interface ConversationDTO {
 }
 
 /**
+ * Property Manager DTO for assignment dropdown.
+ */
+export interface PropertyManagerDTO {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+}
+
+/**
  * Maintenance Request DTO from backend.
  */
 export interface MaintenanceRequestDTO {
@@ -287,6 +342,76 @@ export interface UpdateMaintenanceStatusDTO {
 }
 
 /**
+ * Notification DTO from backend.
+ */
+export interface NotificationDTO {
+  notificationId: number;
+  userId: number;
+  notificationType: string;
+  title: string;
+  message: string;
+  relatedId?: number;
+  relatedType?: string;
+  isRead: boolean;
+  readAt?: string;
+  createdAt: string;
+}
+
+/**
+ * Create notification request payload.
+ */
+export interface CreateNotificationDTO {
+  userId?: number;
+  userEmail?: string;
+  notificationType: string;
+  title: string;
+  message: string;
+  relatedId?: number;
+  relatedType?: string;
+}
+
+/**
+ * Maintenance Image DTO from backend.
+ */
+export interface MaintenanceImageDTO {
+  imageId: number;
+  requestId: number;
+  imageUrl: string;
+  imageDescription?: string;
+  uploadedById: number;
+  uploadedByName: string;
+  uploadedAt: string;
+}
+
+/**
+ * Maintenance Reminder DTO from backend.
+ */
+export interface MaintenanceReminderDTO {
+  reminderId: number;
+  requestId?: number;
+  requestTitle?: string;
+  createdById: number;
+  createdByName: string;
+  title: string;
+  message?: string;
+  reminderDate: string;
+  isSent: boolean;
+  sentAt?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/**
+ * Create maintenance reminder request payload.
+ */
+export interface CreateMaintenanceReminderDTO {
+  requestId?: number;
+  title: string;
+  message?: string;
+  reminderDate: string;
+}
+
+/**
  * Send message request payload.
  */
 export interface SendMessageRequest {
@@ -316,6 +441,67 @@ export interface HealthResponse {
     backend: string;
     database: string;
   };
+}
+
+/**
+ * Payment DTO from backend.
+ * PBI AB1, AB3, AB5, AB9, AB10, AB11
+ */
+export interface PaymentDTO {
+  paymentId: number;
+  leaseId: number;
+  tenantId: number;
+  tenantName: string;
+  tenantEmail: string;
+  landlordId: number;
+  landlordName: string;
+  propertyId: number;
+  propertyName: string;
+  propertyAddress: string;
+  paymentAmount: number;
+  paymentDate?: string;
+  paymentDueDate: string;
+  paymentMethod?: string;
+  paymentStatus: 'PAID' | 'PENDING' | 'LATE' | 'FAILED';
+  transactionReference?: string;
+  notes?: string;
+  proofOfPaymentUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+  daysOverdue: number;
+  isOverdue: boolean;
+}
+
+/**
+ * Payment summary DTO from backend.
+ * PBI AB1, AB11
+ */
+export interface PaymentSummaryDTO {
+  totalPaid: number;
+  totalPending: number;
+  thisMonthAmount: number;
+  paidCount: number;
+  pendingCount: number;
+  lateCount: number;
+  overdueCount: number;
+}
+
+/**
+ * Confirm payment request payload.
+ * PBI AB3
+ */
+export interface ConfirmPaymentRequest {
+  paymentMethod?: string;
+  notes?: string;
+}
+
+/**
+ * Late payment count response.
+ * PBI AB9
+ */
+export interface LatePaymentCountDTO {
+  lateCount: number;
+  overdueCount: number;
 }
 
 /**
@@ -545,6 +731,14 @@ export const api = {
      */
     getProfile: async (): Promise<ApiResponse<ApiUser>> => {
       return fetchApi<ApiResponse<ApiUser>>(ENDPOINTS.users.profile);
+    },
+
+    /**
+     * Get all active property managers (for assignment dropdown).
+     * Used by landlords when assigning maintenance requests.
+     */
+    getPropertyManagers: async (): Promise<PropertyManagerDTO[]> => {
+      return fetchApi<PropertyManagerDTO[]>(ENDPOINTS.users.propertyManagers);
     },
   },
 
@@ -808,6 +1002,30 @@ export const api = {
     },
 
     /**
+     * Get maintenance requests assigned to a property manager.
+     * @param email - Property manager email
+     */
+    getAssignedRequests: async (email: string): Promise<MaintenanceRequestDTO[]> => {
+      return fetchApi<MaintenanceRequestDTO[]>(`${ENDPOINTS.maintenance.assigned}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get count of pending requests assigned to property manager.
+     * @param email - Property manager email
+     */
+    getAssignedPendingCount: async (email: string): Promise<{ count: number }> => {
+      return fetchApi<{ count: number }>(`${ENDPOINTS.maintenance.assignedPendingCount}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get count of in-progress requests assigned to property manager.
+     * @param email - Property manager email
+     */
+    getAssignedInProgressCount: async (email: string): Promise<{ count: number }> => {
+      return fetchApi<{ count: number }>(`${ENDPOINTS.maintenance.assignedInProgressCount}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
      * Update maintenance request status.
      * @param requestId - Request ID
      * @param email - User email (landlord/property manager)
@@ -858,6 +1076,204 @@ export const api = {
      */
     getPendingCount: async (email: string): Promise<{ count: number }> => {
       return fetchApi<{ count: number }>(`${ENDPOINTS.maintenance.pendingCount}?email=${encodeURIComponent(email)}`);
+    },
+
+    // =========================================================================
+    // MAINTENANCE IMAGES
+    // =========================================================================
+
+    /**
+     * Get images for a maintenance request.
+     * @param requestId - Request ID
+     * @param email - User email
+     */
+    getImages: async (requestId: number, email: string): Promise<MaintenanceImageDTO[]> => {
+      return fetchApi<MaintenanceImageDTO[]>(`${ENDPOINTS.maintenance.images(requestId)}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Upload images for a maintenance request.
+     * @param requestId - Request ID
+     * @param email - User email
+     * @param files - Image files
+     * @param description - Optional description
+     */
+    uploadImages: async (
+      requestId: number,
+      email: string,
+      files: File[],
+      description?: string
+    ): Promise<{ message: string; images: MaintenanceImageDTO[] }> => {
+      const formData = new FormData();
+      files.forEach(file => formData.append('files', file));
+      if (description) formData.append('description', description);
+
+      const response = await fetch(`${API_BASE_URL}${ENDPOINTS.maintenance.images(requestId)}?email=${encodeURIComponent(email)}`, {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to upload images');
+      }
+
+      return response.json();
+    },
+
+    /**
+     * Delete an image from a maintenance request.
+     * @param requestId - Request ID
+     * @param imageId - Image ID
+     * @param email - User email
+     */
+    deleteImage: async (requestId: number, imageId: number, email: string): Promise<{ message: string }> => {
+      return fetchApi<{ message: string }>(`${ENDPOINTS.maintenance.imageDelete(requestId, imageId)}?email=${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+      });
+    },
+
+    // =========================================================================
+    // MAINTENANCE REMINDERS
+    // =========================================================================
+
+    /**
+     * Get all reminders for the current user.
+     * @param email - User email
+     */
+    getReminders: async (email: string): Promise<MaintenanceReminderDTO[]> => {
+      return fetchApi<MaintenanceReminderDTO[]>(`${ENDPOINTS.maintenance.reminders}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get upcoming reminders for the current user.
+     * @param email - User email
+     */
+    getUpcomingReminders: async (email: string): Promise<MaintenanceReminderDTO[]> => {
+      return fetchApi<MaintenanceReminderDTO[]>(`${ENDPOINTS.maintenance.upcomingReminders}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get reminders for a specific maintenance request.
+     * @param requestId - Request ID
+     * @param email - User email
+     */
+    getRemindersByRequest: async (requestId: number, email: string): Promise<MaintenanceReminderDTO[]> => {
+      return fetchApi<MaintenanceReminderDTO[]>(`${ENDPOINTS.maintenance.remindersByRequest(requestId)}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Create a new reminder.
+     * @param email - User email
+     * @param data - Reminder data
+     */
+    createReminder: async (email: string, data: CreateMaintenanceReminderDTO): Promise<MaintenanceReminderDTO> => {
+      return fetchApi<MaintenanceReminderDTO>(`${ENDPOINTS.maintenance.reminders}?email=${encodeURIComponent(email)}`, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
+    },
+
+    /**
+     * Delete a reminder.
+     * @param reminderId - Reminder ID
+     * @param email - User email
+     */
+    deleteReminder: async (reminderId: number, email: string): Promise<{ message: string }> => {
+      return fetchApi<{ message: string }>(`${ENDPOINTS.maintenance.reminderDelete(reminderId)}?email=${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+      });
+    },
+  },
+
+  /**
+   * Notification methods - CRUD operations for notifications.
+   */
+  notifications: {
+    /**
+     * Get all notifications for a user.
+     * @param email - User email
+     */
+    getAll: async (email: string): Promise<NotificationDTO[]> => {
+      return fetchApi<NotificationDTO[]>(`${ENDPOINTS.notifications.base}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get unread notifications for a user.
+     * @param email - User email
+     */
+    getUnread: async (email: string): Promise<NotificationDTO[]> => {
+      return fetchApi<NotificationDTO[]>(`${ENDPOINTS.notifications.unread}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get unread notification count for a user.
+     * @param email - User email
+     */
+    getUnreadCount: async (email: string): Promise<{ count: number }> => {
+      return fetchApi<{ count: number }>(`${ENDPOINTS.notifications.unreadCount}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get recent notifications for a user.
+     * @param email - User email
+     * @param limit - Maximum number of notifications to return
+     */
+    getRecent: async (email: string, limit: number = 10): Promise<NotificationDTO[]> => {
+      return fetchApi<NotificationDTO[]>(`${ENDPOINTS.notifications.recent}?email=${encodeURIComponent(email)}&limit=${limit}`);
+    },
+
+    /**
+     * Get notifications by type for a user.
+     * @param email - User email
+     * @param type - Notification type
+     */
+    getByType: async (email: string, type: string): Promise<NotificationDTO[]> => {
+      return fetchApi<NotificationDTO[]>(`${ENDPOINTS.notifications.byType(type)}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Mark a notification as read.
+     * @param notificationId - Notification ID
+     * @param email - User email
+     */
+    markAsRead: async (notificationId: number, email: string): Promise<NotificationDTO> => {
+      return fetchApi<NotificationDTO>(`${ENDPOINTS.notifications.markAsRead(notificationId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+      });
+    },
+
+    /**
+     * Mark all notifications as read for a user.
+     * @param email - User email
+     */
+    markAllAsRead: async (email: string): Promise<{ markedAsRead: number }> => {
+      return fetchApi<{ markedAsRead: number }>(`${ENDPOINTS.notifications.markAllAsRead}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+      });
+    },
+
+    /**
+     * Delete a notification.
+     * @param notificationId - Notification ID
+     * @param email - User email
+     */
+    delete: async (notificationId: number, email: string): Promise<void> => {
+      return fetchApi<void>(`${ENDPOINTS.notifications.delete(notificationId)}?email=${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+      });
+    },
+
+    /**
+     * Create a notification (admin/system use).
+     * @param data - Notification data
+     */
+    create: async (data: CreateNotificationDTO): Promise<NotificationDTO> => {
+      return fetchApi<NotificationDTO>(ENDPOINTS.notifications.base, {
+        method: 'POST',
+        body: JSON.stringify(data),
+      });
     },
   },
 
@@ -1052,6 +1468,163 @@ export const api = {
         method: 'POST',
         headers: { 'X-User-Email': email },
       });
+    },
+  },
+
+  // ===========================================================================
+  // PAYMENT API - Rent Payment Tracking
+  // ===========================================================================
+  // Implements functionality for:
+  // - PBI AB1: Tenant view Rent payment
+  // - PBI AB3: Tenant confirms rent payment
+  // - PBI AB5: Landlord marks rent as paid
+  // - PBI AB9: Landlord get alerts for late payments
+  // - PBI AB10: Landlord view Proof of Payment
+  // - PBI AB11: Landlord view all payment
+
+  payments: {
+    // ========== TENANT METHODS ==========
+
+    /**
+     * Get all payments for the current tenant.
+     * PBI AB1: Tenant view Rent payment.
+     */
+    getTenantPayments: async (email: string): Promise<PaymentDTO[]> => {
+      return fetchApi<PaymentDTO[]>(`${ENDPOINTS.payments.tenant}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get pending payments for tenant.
+     */
+    getTenantPendingPayments: async (email: string): Promise<PaymentDTO[]> => {
+      return fetchApi<PaymentDTO[]>(`${ENDPOINTS.payments.tenantPending}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get payment summary for tenant.
+     * PBI AB1: Shows total paid, pending, etc.
+     */
+    getTenantSummary: async (email: string): Promise<PaymentSummaryDTO> => {
+      return fetchApi<PaymentSummaryDTO>(`${ENDPOINTS.payments.tenantSummary}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Tenant confirms a payment.
+     * PBI AB3: Tenant confirms rent payment.
+     */
+    confirmPayment: async (paymentId: number, email: string, request?: ConfirmPaymentRequest): Promise<PaymentDTO> => {
+      return fetchApi<PaymentDTO>(`${ENDPOINTS.payments.confirm(paymentId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+        body: JSON.stringify(request || {}),
+      });
+    },
+
+    /**
+     * Upload proof of payment.
+     * PBI AB3: Tenant confirms rent payment with optional proof upload.
+     */
+    uploadProofOfPayment: async (paymentId: number, email: string, file: File): Promise<PaymentDTO> => {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch(
+        `${API_BASE_URL}${ENDPOINTS.payments.uploadProof(paymentId)}?email=${encodeURIComponent(email)}`,
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error('Failed to upload proof of payment');
+      }
+
+      return response.json();
+    },
+
+    // ========== LANDLORD METHODS ==========
+
+    /**
+     * Get all payments for the current landlord.
+     * PBI AB11: Landlord view all payment.
+     */
+    getLandlordPayments: async (email: string): Promise<PaymentDTO[]> => {
+      return fetchApi<PaymentDTO[]>(`${ENDPOINTS.payments.landlord}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get payments for a specific tenant.
+     * PBI AB11: Landlord view all payments for a specific tenant.
+     */
+    getLandlordPaymentsByTenant: async (email: string, tenantId: number): Promise<PaymentDTO[]> => {
+      return fetchApi<PaymentDTO[]>(`${ENDPOINTS.payments.landlordByTenant(tenantId)}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get pending payments for landlord.
+     */
+    getLandlordPendingPayments: async (email: string): Promise<PaymentDTO[]> => {
+      return fetchApi<PaymentDTO[]>(`${ENDPOINTS.payments.landlordPending}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get overdue payments for landlord.
+     */
+    getLandlordOverduePayments: async (email: string): Promise<PaymentDTO[]> => {
+      return fetchApi<PaymentDTO[]>(`${ENDPOINTS.payments.landlordOverdue}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get late payments (3+ days overdue).
+     * PBI AB9: Landlord get alerts for late payments.
+     */
+    getLandlordLatePayments: async (email: string): Promise<PaymentDTO[]> => {
+      return fetchApi<PaymentDTO[]>(`${ENDPOINTS.payments.landlordLate}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get payment summary for landlord.
+     * PBI AB11: Shows total collected, pending, etc.
+     */
+    getLandlordSummary: async (email: string): Promise<PaymentSummaryDTO> => {
+      return fetchApi<PaymentSummaryDTO>(`${ENDPOINTS.payments.landlordSummary}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Get late payment count for alerts.
+     * PBI AB9: For notification badge.
+     */
+    getLandlordLateCount: async (email: string): Promise<LatePaymentCountDTO> => {
+      return fetchApi<LatePaymentCountDTO>(`${ENDPOINTS.payments.landlordLateCount}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
+     * Landlord marks a payment as paid.
+     * PBI AB5: Landlord marks rent as paid.
+     */
+    markAsPaid: async (paymentId: number, email: string, notes?: string): Promise<PaymentDTO> => {
+      return fetchApi<PaymentDTO>(`${ENDPOINTS.payments.markPaid(paymentId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ notes }),
+      });
+    },
+
+    /**
+     * Landlord marks a payment as late.
+     */
+    markAsLate: async (paymentId: number, email: string): Promise<PaymentDTO> => {
+      return fetchApi<PaymentDTO>(`${ENDPOINTS.payments.markLate(paymentId)}?email=${encodeURIComponent(email)}`, {
+        method: 'PUT',
+      });
+    },
+
+    // ========== COMMON METHODS ==========
+
+    /**
+     * Get a specific payment by ID.
+     */
+    getById: async (paymentId: number): Promise<PaymentDTO> => {
+      return fetchApi<PaymentDTO>(ENDPOINTS.payments.single(paymentId));
     },
   },
 };

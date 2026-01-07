@@ -92,4 +92,19 @@ public interface MaintenanceRequestService {
      * Get high priority requests for a landlord
      */
     List<MaintenanceRequestDTO> getHighPriorityForLandlord(String email);
+    
+    /**
+     * Get all maintenance requests assigned to a property manager
+     */
+    List<MaintenanceRequestDTO> getRequestsByAssigneeEmail(String email);
+    
+    /**
+     * Count pending requests assigned to a property manager
+     */
+    long countPendingForAssignee(String email);
+    
+    /**
+     * Count in-progress requests assigned to a property manager
+     */
+    long countInProgressForAssignee(String email);
 }

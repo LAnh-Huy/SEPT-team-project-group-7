@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -17,16 +18,35 @@ import com.rentmate.services.ImageService;
 @Service
 public class ImageServiceImpl implements ImageService {
 
+    private static final String UPLOAD_DIR = "src/main/resources/img/uploads/";
+    
     private MyFilenameFilter myFilenameFilter = new MyFilenameFilter();
     private String[] fileList = myFilenameFilter.directory.list(myFilenameFilter);
 
     @Override
     public String saveImage(MultipartFile file) throws IOException {
-        String folder = "/Pictures/";
+        // Create upload directory if it doesn't exist - use absolute path
+        Path uploadDirPath = Paths.get(System.getProperty("user.dir"), UPLOAD_DIR);
+        File uploadDir = uploadDirPath.toFile();
+        if (!uploadDir.exists()) {
+            uploadDir.mkdirs();
+        }
+        
+        // Generate unique filename
+        String originalFilename = file.getOriginalFilename();
+        String extension = "";
+        if (originalFilename != null && originalFilename.contains(".")) {
+            extension = originalFilename.substring(originalFilename.lastIndexOf("."));
+        }
+        String uniqueFilename = UUID.randomUUID().toString() + extension;
+        
+        // Save file with absolute path
+        Path path = uploadDirPath.resolve(uniqueFilename);
         byte[] bytes = file.getBytes();
-        Path path = Paths.get(folder + file.getOriginalFilename());
         Files.write(path, bytes);
-        return path.toString();
+        
+        // Return absolute path for consistency
+        return path.toAbsolutePath().toString();
     }
 
     @Override

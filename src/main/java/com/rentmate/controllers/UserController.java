@@ -151,6 +151,32 @@ public class UserController {
         }
     }
 
+    /**
+     * Get all active property managers (for assignment dropdown).
+     * Used by landlords when assigning maintenance requests.
+     */
+    @GetMapping("/property-managers")
+    public ResponseEntity<List<Map<String, Object>>> getPropertyManagers() {
+        try {
+            List<User> users = userService.getAllUsers();
+            List<Map<String, Object>> propertyManagers = users.stream()
+                    .filter(user -> user.getUserType() == User.UserType.PROPERTY_MANAGER)
+                    .filter(user -> Boolean.TRUE.equals(user.getIsActive()))
+                    .map(user -> Map.<String, Object>of(
+                            "id", user.getUserId(),
+                            "email", user.getEmail(),
+                            "firstName", user.getFirstName() != null ? user.getFirstName() : "",
+                            "lastName", user.getLastName() != null ? user.getLastName() : "",
+                            "fullName", (user.getFirstName() != null ? user.getFirstName() : "") + " " + 
+                                       (user.getLastName() != null ? user.getLastName() : "")
+                    ))
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(propertyManagers);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
     @GetMapping("/profile")
     public ResponseEntity<UserProfileResponseDto> getCurrentUserProfile() {
         try {

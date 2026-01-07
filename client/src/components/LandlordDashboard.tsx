@@ -6,11 +6,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus, Loader2, Wrench } from 'lucide-react';
 import { PropertyManagement } from './landlord/PropertyManagement';
 import { LandlordMaintenance } from './landlord/LandlordMaintenance';
-import { PaymentHistory } from './PaymentHistory';
+import { PaymentOverview } from './landlord/PaymentOverview';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
-import { mockPayments } from '../lib/mockData';
-import { api, PropertyDTO } from '../lib/api';
+import { NotificationPanel } from './NotificationPanel';
+import { api, PropertyDTO, PaymentSummaryDTO } from '../lib/api';
 
 interface LandlordDashboardProps {
   user: User;
@@ -22,18 +22,21 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingMaintenance, setPendingMaintenance] = useState(0);
+  const [paymentSummary, setPaymentSummary] = useState<PaymentSummaryDTO | null>(null);
   
   // Fetch landlord's properties from API
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [propertiesData, maintenanceCount] = await Promise.all([
+        const [propertiesData, maintenanceCount, paymentSum] = await Promise.all([
           api.properties.getMyProperties(user.email),
-          api.maintenance.getPendingCount(user.email).catch(() => ({ count: 0, pendingCount: 0 }))
+          api.maintenance.getPendingCount(user.email).catch(() => ({ count: 0 })),
+          api.payments.getLandlordSummary(user.email).catch(() => null)
         ]);
         setProperties(propertiesData);
-        setPendingMaintenance(maintenanceCount.pendingCount || maintenanceCount.count || 0);
+        setPendingMaintenance(maintenanceCount.count);
+        setPaymentSummary(paymentSum);
       } catch (err) {
         console.error('Error fetching data:', err);
       } finally {
@@ -71,6 +74,7 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
               </div>
             </div>
             <div className="flex items-center gap-4">
+              <NotificationPanel userEmail={user.email} />
               <span className="text-sm text-gray-600">Welcome, {user.name}</span>
               <Button variant="outline" size="sm" onClick={onLogout}>
                 <LogOut className="w-4 h-4 mr-2" />
@@ -233,25 +237,50 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
             <Card>
               <CardHeader>
                 <CardTitle>Recent Payments</CardTitle>
-                <CardDescription>Latest transactions</CardDescription>
+                <CardDescription>Payment summary</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {mockPayments.slice(0, 3).map((payment) => (
-                    <div key={payment.id} className="flex items-center justify-between p-3 border rounded-lg">
-                      <div>
-                        <p className="text-sm">${payment.amount}</p>
-                        <p className="text-xs text-gray-600">Due: {new Date(payment.dueDate).toLocaleDateString()}</p>
+                  {paymentSummary ? (
+                    <>
+                      <div className="flex items-center justify-between p-3 border rounded-lg">
+                        <div>
+                          <p className="text-sm font-medium">Total Collected</p>
+                          <p className="text-xs text-gray-600">All time</p>
+                        </div>
+                        <span className="text-lg font-semibold text-green-600">
+                          ${paymentSummary.totalPaid.toLocaleString()}
+                        </span>
                       </div>
-                      <span className={`text-xs px-3 py-1 rounded-full ${
-                        payment.status === 'paid' ? 'bg-green-100 text-green-700' : 
-                        payment.status === 'pending' ? 'bg-yellow-100 text-yellow-700' : 
-                        'bg-red-100 text-red-700'
-                      }`}>
-                        {payment.status}
-                      </span>
-                    </div>
-                  ))}
+                      <div className="flex items-center justify-between p-3 border rounded-lg">
+                        <div>
+                          <p className="text-sm font-medium">Pending</p>
+                          <p className="text-xs text-gray-600">{paymentSummary.pendingCount} payment(s)</p>
+                        </div>
+                        <span className="text-lg font-semibold text-orange-600">
+                          ${paymentSummary.totalPending.toLocaleString()}
+                        </span>
+                      </div>
+                      {paymentSummary.overdueCount > 0 && (
+                        <div className="flex items-center justify-between p-3 border border-red-200 bg-red-50 rounded-lg">
+                          <div>
+                            <p className="text-sm font-medium text-red-700">Overdue</p>
+                            <p className="text-xs text-red-600">{paymentSummary.overdueCount} payment(s)</p>
+                          </div>
+                          <Button 
+                            size="sm" 
+                            variant="outline" 
+                            className="text-red-600 border-red-300"
+                            onClick={() => setActiveTab('payments')}
+                          >
+                            View
+                          </Button>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-gray-500 text-center py-4">No payment data available</p>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -269,7 +298,7 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
 
           {/* Payments Tab */}
           <TabsContent value="payments">
-            <PaymentHistory payments={mockPayments} userRole="landlord" />
+            <PaymentOverview userEmail={user.email} />
           </TabsContent>
 
           {/* Messages Tab */}

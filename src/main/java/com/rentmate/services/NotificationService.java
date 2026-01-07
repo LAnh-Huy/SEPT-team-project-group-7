@@ -2,46 +2,100 @@ package com.rentmate.services;
 
 import java.util.List;
 
-import com.rentmate.models.Message;
-import com.rentmate.models.MessageNotification;
+import com.rentmate.dto.notification.CreateNotificationDTO;
+import com.rentmate.dto.notification.NotificationDTO;
+import com.rentmate.models.Notification.NotificationType;
 import com.rentmate.models.User;
 
 /**
- * Service interface for managing message notifications.
- * Handles in-app and email notifications for new messages.
+ * Service interface for notification operations.
+ * Provides a reusable notification system for:
+ * - Maintenance status updates (M1, M5)
+ * - Pending maintenance reminders (M2, M5)
+ * - Custom reminders (M3)
+ * - Payment notifications (future)
+ * - Message notifications (future)
+ * - Lease expiration warnings (future)
  */
 public interface NotificationService {
+
+    /**
+     * Create a notification for a user
+     */
+    NotificationDTO createNotification(CreateNotificationDTO request);
     
     /**
-     * Create notification when a new message is sent
-     * @param message The message
-     * @param receiver The receiver user
+     * Create a notification directly with user object
      */
-    void createNotificationForMessage(Message message, User receiver);
+    NotificationDTO createNotification(User user, NotificationType type, String title, 
+                                       String message, Long relatedId, String relatedType);
     
     /**
-     * Get unsent in-app notifications for a user
-     * @param userId The user ID
-     * @return List of unsent notifications
+     * Get all notifications for a user
      */
-    List<MessageNotification> getUnsentInAppNotifications(Long userId);
+    List<NotificationDTO> getNotificationsByUserEmail(String email);
     
     /**
-     * Mark notification as sent
-     * @param notificationId The notification ID
+     * Get unread notifications for a user
      */
-    void markNotificationAsSent(Long notificationId);
+    List<NotificationDTO> getUnreadNotificationsByUserEmail(String email);
     
     /**
-     * Get notification count for a user
-     * @param userId The user ID
-     * @return Count of unsent notifications
+     * Get notifications by type for a user
      */
-    long getNotificationCount(Long userId);
+    List<NotificationDTO> getNotificationsByType(String email, NotificationType type);
     
     /**
-     * Send email notification (if enabled)
-     * @param notification The notification to send
+     * Count unread notifications for a user
      */
-    void sendEmailNotification(MessageNotification notification);
+    long countUnreadByUserEmail(String email);
+    
+    /**
+     * Mark a notification as read
+     */
+    NotificationDTO markAsRead(Long notificationId, String userEmail);
+    
+    /**
+     * Mark all notifications as read for a user
+     */
+    int markAllAsRead(String userEmail);
+    
+    /**
+     * Delete a notification
+     */
+    void deleteNotification(Long notificationId, String userEmail);
+    
+    /**
+     * Get recent notifications (for notification panel dropdown)
+     */
+    List<NotificationDTO> getRecentNotifications(String email, int limit);
+    
+    // =========================================================================
+    // MAINTENANCE-SPECIFIC NOTIFICATION METHODS
+    // =========================================================================
+    
+    /**
+     * Notify tenant when maintenance status changes (M1)
+     */
+    void notifyMaintenanceStatusChange(Long requestId, String oldStatus, String newStatus);
+    
+    /**
+     * Notify landlord of new maintenance request
+     */
+    void notifyNewMaintenanceRequest(Long requestId);
+    
+    /**
+     * Notify landlord of pending/overdue maintenance (M2)
+     */
+    void notifyPendingMaintenance(Long requestId, int daysPending);
+    
+    /**
+     * Notify tenant of delayed maintenance (M5)
+     */
+    void notifyDelayedMaintenanceToTenant(Long requestId, int daysSinceUpdate);
+    
+    /**
+     * Notify property manager when assigned to a maintenance request
+     */
+    void notifyPropertyManagerAssignment(Long requestId, Long propertyManagerId);
 }

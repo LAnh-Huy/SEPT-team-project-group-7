@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -8,9 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { 
   Plus, Wrench, Clock, CheckCircle, XCircle, AlertTriangle, 
-  Eye, Loader2, Home
+  Eye, Loader2, Home, Upload, X, Image as ImageIcon
 } from 'lucide-react';
-import { api, MaintenanceRequestDTO } from '../../lib/api';
+import { api, MaintenanceRequestDTO, MaintenanceImageDTO } from '../../lib/api';
 
 interface TenantMaintenanceProps {
   userEmail: string;
@@ -35,13 +35,20 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
   // Details dialog state
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<MaintenanceRequestDTO | null>(null);
+  
+  // Image upload state
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
+  const [requestImages, setRequestImages] = useState<MaintenanceImageDTO[]>([]);
+  const [loadingImages, setLoadingImages] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch requests
   const fetchRequests = async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.maintenance.getMyRequests(userEmail);
+      const data = await api.maintenance.getTenantRequests(userEmail);
       setRequests(data);
     } catch (err) {
       console.error('Error fetching maintenance requests:', err);
@@ -60,6 +67,47 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
   const inProgressCount = requests.filter(r => r.status === 'IN_PROGRESS').length;
   const completedCount = requests.filter(r => r.status === 'COMPLETED').length;
 
+  // Handle file selection for images
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    const remainingSlots = 5 - selectedImages.length;
+    const newFiles = files.slice(0, remainingSlots);
+    
+    if (files.length > remainingSlots) {
+      alert(`Maximum 5 images allowed. Only first ${remainingSlots} were added.`);
+    }
+    
+    setSelectedImages(prev => [...prev, ...newFiles]);
+    
+    // Create preview URLs
+    newFiles.forEach(file => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreviewUrls(prev => [...prev, reader.result as string]);
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Remove selected image
+  const handleRemoveImage = (index: number) => {
+    setSelectedImages(prev => prev.filter((_, i) => i !== index));
+    setImagePreviewUrls(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // Fetch images for a request
+  const fetchRequestImages = async (requestId: number) => {
+    try {
+      setLoadingImages(true);
+      const images = await api.maintenance.getImages(requestId, userEmail);
+      setRequestImages(images);
+    } catch (err) {
+      console.error('Error fetching images:', err);
+    } finally {
+      setLoadingImages(false);
+    }
+  };
+
   // Handle create request
   const handleCreateRequest = async () => {
     if (!newRequest.title || !newRequest.description || !newRequest.propertyId) {
@@ -69,13 +117,29 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
 
     try {
       setCreating(true);
-      await api.maintenance.create(userEmail, {
+      const createdRequest = await api.maintenance.create(userEmail, {
         propertyId: newRequest.propertyId,
         title: newRequest.title,
         description: newRequest.description,
         priority: newRequest.priority,
         category: newRequest.category
       });
+      
+      // Upload images if any
+      if (selectedImages.length > 0) {
+        try {
+          await api.maintenance.uploadImages(
+            createdRequest.requestId,
+            userEmail,
+            selectedImages,
+            'Attached images for maintenance request'
+          );
+        } catch (imgErr) {
+          console.error('Error uploading images:', imgErr);
+          // Don't fail the whole request if images fail
+        }
+      }
+      
       await fetchRequests();
       setShowCreateDialog(false);
       setNewRequest({
@@ -85,6 +149,8 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
         priority: 'MEDIUM',
         category: 'OTHER'
       });
+      setSelectedImages([]);
+      setImagePreviewUrls([]);
     } catch (err) {
       console.error('Error creating request:', err);
       alert('Failed to submit request. Please try again.');
@@ -250,6 +316,8 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
                         size="sm"
                         onClick={() => {
                           setSelectedRequest(request);
+                          setRequestImages([]);
+                          fetchRequestImages(request.requestId);
                           setShowDetailsDialog(true);
                         }}
                       >
@@ -347,8 +415,60 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
               </div>
             </div>
 
+            {/* Image Upload Section */}
+            <div>
+              <label className="text-sm font-medium">Attach Photos (Optional)</label>
+              <p className="text-xs text-gray-500 mb-2">Upload up to 5 images to help describe the issue</p>
+              
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleImageSelect}
+                className="hidden"
+              />
+              
+              <div className="flex flex-wrap gap-2 mt-2">
+                {imagePreviewUrls.map((url, index) => (
+                  <div key={index} className="relative">
+                    <img
+                      src={url}
+                      alt={`Preview ${index + 1}`}
+                      className="w-16 h-16 object-cover rounded border"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveImage(index)}
+                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                
+                {selectedImages.length < 5 && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-16 h-16 border-2 border-dashed border-gray-300 rounded flex items-center justify-center hover:border-gray-400 transition"
+                  >
+                    <Upload className="w-5 h-5 text-gray-400" />
+                  </button>
+                )}
+              </div>
+              
+              {selectedImages.length > 0 && (
+                <p className="text-xs text-gray-500 mt-1">{selectedImages.length}/5 images selected</p>
+              )}
+            </div>
+
             <div className="flex gap-2 justify-end pt-4">
-              <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+              <Button variant="outline" onClick={() => {
+                setShowCreateDialog(false);
+                setSelectedImages([]);
+                setImagePreviewUrls([]);
+              }}>
                 Cancel
               </Button>
               <Button onClick={handleCreateRequest} disabled={creating}>
@@ -424,6 +544,40 @@ export function TenantMaintenance({ userEmail }: TenantMaintenanceProps) {
                   <p className="text-sm">{selectedRequest.notes}</p>
                 </div>
               )}
+
+              {/* Attached Images */}
+              <div>
+                <p className="text-gray-500 text-sm mb-2 flex items-center gap-1">
+                  <ImageIcon className="w-4 h-4" />
+                  Attached Photos
+                </p>
+                {loadingImages ? (
+                  <div className="flex items-center gap-2 text-gray-500">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-sm">Loading images...</span>
+                  </div>
+                ) : requestImages.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {requestImages.map((image) => (
+                      <a
+                        key={image.imageId}
+                        href={image.imageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block"
+                      >
+                        <img
+                          src={image.imageUrl}
+                          alt={image.imageDescription || 'Maintenance image'}
+                          className="w-20 h-20 object-cover rounded border hover:opacity-80 transition"
+                        />
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-400">No photos attached</p>
+                )}
+              </div>
 
               <div className="flex justify-end pt-4">
                 <Button variant="outline" onClick={() => setShowDetailsDialog(false)}>
