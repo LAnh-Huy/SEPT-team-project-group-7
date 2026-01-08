@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { MapPin, Bed, Bath, Square, Loader2, Eye, Home, ChevronLeft, ChevronRight, Power } from 'lucide-react';
+import { MapPin, Bed, Bath, Square, Loader2, Eye, Home, ChevronLeft, ChevronRight, Power, Calendar, DollarSign } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
@@ -294,139 +294,188 @@ export function AllProperties() {
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
           {selectedProperty && (
             <>
-              {/* Hero Image Section */}
-              <div className="relative h-72 md:h-96">
-                <img
-                  src={getCurrentImageUrl()}
-                  alt={selectedProperty.propertyName}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600';
-                  }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                
-                {/* Image Navigation */}
-                {selectedProperty.images && selectedProperty.images.length > 1 && (
-                  <>
-                    <button
-                      onClick={handlePrevImage}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-3 rounded-full transition-all"
-                    >
-                      <ChevronLeft className="w-6 h-6" />
-                    </button>
-                    <button
-                      onClick={handleNextImage}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-3 rounded-full transition-all"
-                    >
-                      <ChevronRight className="w-6 h-6" />
-                    </button>
-                    <div className="absolute top-4 right-4 bg-black/50 text-white px-3 py-1 rounded-full text-sm">
-                      {currentImageIndex + 1} / {selectedProperty.images.length}
-                    </div>
-                  </>
-                )}
-                
-                {/* Badges on Image */}
-                <div className="absolute top-4 left-4 flex gap-2">
-                  <Badge className={`${getStatusBadgeClass(selectedProperty.availabilityStatus)} px-3 py-1`}>
-                    {selectedProperty.availabilityStatus}
-                  </Badge>
-                  {!selectedProperty.isActive && (
-                    <Badge variant="secondary" className="bg-gray-800/80 text-white px-3 py-1">
-                      Inactive
-                    </Badge>
+              {/* Image Gallery Section */}
+              <div className="relative bg-gray-900">
+                <div className="aspect-[16/9] relative">
+                  <img
+                    src={getCurrentImageUrl()}
+                    alt={selectedProperty.propertyName}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600';
+                    }}
+                  />
+                  
+                  {/* Image Navigation Arrows */}
+                  {selectedProperty.images && selectedProperty.images.length > 1 && (
+                    <>
+                      <button
+                        onClick={handlePrevImage}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-3 rounded-full transition-all"
+                      >
+                        <ChevronLeft className="w-6 h-6" />
+                      </button>
+                      <button
+                        onClick={handleNextImage}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-3 rounded-full transition-all"
+                      >
+                        <ChevronRight className="w-6 h-6" />
+                      </button>
+                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 text-white px-4 py-2 rounded-full text-sm">
+                        {currentImageIndex + 1} / {selectedProperty.images.length}
+                      </div>
+                    </>
                   )}
-                </div>
-                
-                {/* Title Overlay */}
-                <div className="absolute bottom-4 left-6 right-6">
-                  <h2 className="text-2xl md:text-3xl font-bold text-white mb-1">{selectedProperty.propertyName}</h2>
-                  <p className="text-white/90 flex items-center gap-1">
-                    <MapPin className="w-4 h-4" />
-                    {selectedProperty.fullAddress}
-                  </p>
-                </div>
-              </div>
-              
-              {/* Image Gallery Thumbnails */}
-              {selectedProperty.images && selectedProperty.images.length > 1 && (
-                <div className="px-6 py-3 bg-gray-50 border-b">
-                  <div className="flex gap-2 overflow-x-auto">
-                    {selectedProperty.images.map((img, index) => (
-                      <img
-                        key={img.imageId}
-                        src={getImageUrl(img.imageUrl)}
-                        alt={img.imageDescription || 'Property image'}
-                        className={`w-16 h-16 object-cover rounded-lg cursor-pointer flex-shrink-0 transition-all hover:scale-105 ${
-                          index === currentImageIndex ? 'ring-2 ring-purple-500' : 'opacity-70 hover:opacity-100'
-                        }`}
-                        onClick={() => setCurrentImageIndex(index)}
-                      />
-                    ))}
+                  
+                  {/* Status Badge */}
+                  <div className="absolute top-4 left-4 flex items-center gap-2">
+                    <span className={`px-3 py-1.5 rounded text-sm font-medium ${
+                      selectedProperty.availabilityStatus === 'AVAILABLE' && selectedProperty.isActive
+                        ? 'bg-green-500 text-white' 
+                        : selectedProperty.availabilityStatus === 'RENTED'
+                        ? 'bg-blue-500 text-white'
+                        : selectedProperty.availabilityStatus === 'MAINTENANCE'
+                        ? 'bg-yellow-500 text-white'
+                        : 'bg-gray-500 text-white'
+                    }`}>
+                      {selectedProperty.availabilityStatus}
+                    </span>
+                    {!selectedProperty.isActive && (
+                      <span className="px-3 py-1.5 rounded text-sm font-medium bg-gray-800/80 text-white">
+                        Inactive
+                      </span>
+                    )}
                   </div>
                 </div>
-              )}
+                
+                {/* Thumbnail Strip */}
+                {selectedProperty.images && selectedProperty.images.length > 1 && (
+                  <div className="flex gap-2 p-3 bg-gray-100 overflow-x-auto">
+                    {selectedProperty.images.map((img, index) => (
+                      <button
+                        key={img.imageId}
+                        onClick={() => setCurrentImageIndex(index)}
+                        className={`flex-shrink-0 w-20 h-14 rounded overflow-hidden border-2 ${
+                          index === currentImageIndex ? 'border-purple-500' : 'border-transparent'
+                        }`}
+                      >
+                        <img
+                          src={getImageUrl(img.imageUrl)}
+                          alt={`View ${index + 1}`}
+                          className="w-full h-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               
-              {/* Content Section */}
+              {/* Property Details Section */}
               <div className="p-6 space-y-6">
-                {/* Price & Active Toggle */}
-                <div className="flex flex-wrap items-center justify-between gap-4">
+                {/* Header */}
+                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                   <div>
-                    <p className="text-3xl font-bold text-purple-600">
+                    <h2 className="text-2xl font-bold text-gray-900">{selectedProperty.propertyName}</h2>
+                    <p className="text-gray-500 mt-1 flex items-center gap-1">
+                      <MapPin className="w-4 h-4" />
+                      {selectedProperty.fullAddress}
+                    </p>
+                  </div>
+                  <div className="text-left md:text-right">
+                    <p className="text-2xl font-bold text-gray-900">
                       ${selectedProperty.monthlyRent.toLocaleString()}
-                      <span className="text-lg font-normal text-gray-500">/month</span>
+                      <span className="text-base font-normal text-gray-500">/mo</span>
                     </p>
                     {selectedProperty.securityDeposit && (
-                      <p className="text-sm text-gray-500">
+                      <p className="text-sm text-gray-500 mt-1">
                         Security Deposit: ${selectedProperty.securityDeposit.toLocaleString()}
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 bg-gray-100 rounded-full px-4 py-2">
+                </div>
+                
+                {/* Key Features Grid */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-gray-50 rounded-xl">
+                  <div className="text-center p-3">
+                    <div className="flex items-center justify-center gap-2 text-purple-600 mb-1">
+                      <Bed className="w-6 h-6" />
+                      <span className="text-2xl font-bold">{selectedProperty.numberOfBedrooms}</span>
+                    </div>
+                    <p className="text-sm text-gray-500">Bedrooms</p>
+                  </div>
+                  <div className="text-center p-3">
+                    <div className="flex items-center justify-center gap-2 text-purple-600 mb-1">
+                      <Bath className="w-6 h-6" />
+                      <span className="text-2xl font-bold">{selectedProperty.numberOfBathrooms}</span>
+                    </div>
+                    <p className="text-sm text-gray-500">Bathrooms</p>
+                  </div>
+                  <div className="text-center p-3">
+                    <div className="flex items-center justify-center gap-2 text-purple-600 mb-1">
+                      <Square className="w-6 h-6" />
+                      <span className="text-2xl font-bold">{selectedProperty.squareFootage?.toLocaleString() || 'N/A'}</span>
+                    </div>
+                    <p className="text-sm text-gray-500">Sq Ft</p>
+                  </div>
+                  <div className="text-center p-3">
+                    <div className="flex items-center justify-center gap-2 text-purple-600 mb-1">
+                      <Home className="w-6 h-6" />
+                      <span className="text-lg font-bold">{selectedProperty.propertyType}</span>
+                    </div>
+                    <p className="text-sm text-gray-500">Type</p>
+                  </div>
+                </div>
+                
+                {/* Active Status Toggle */}
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                  <div>
+                    <p className="font-medium text-gray-900">Property Status</p>
+                    <p className="text-sm text-gray-500">Toggle to activate or deactivate this property</p>
+                  </div>
+                  <div className="flex items-center gap-3">
                     <Switch
                       checked={selectedProperty.isActive}
                       onCheckedChange={() => handleActiveToggle(selectedProperty)}
                     />
-                    <Label className="text-sm font-medium">
+                    <Label className={`text-sm font-medium ${selectedProperty.isActive ? 'text-green-600' : 'text-gray-500'}`}>
                       {selectedProperty.isActive ? 'Active' : 'Inactive'}
                     </Label>
                   </div>
                 </div>
-
-                {/* Property Stats */}
-                <div className="grid grid-cols-3 gap-4">
-                  <div className="bg-gray-50 rounded-xl p-4 text-center">
-                    <Bed className="w-6 h-6 mx-auto text-purple-600 mb-2" />
-                    <p className="text-2xl font-bold">{selectedProperty.numberOfBedrooms}</p>
-                    <p className="text-sm text-gray-500">Bedrooms</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-4 text-center">
-                    <Bath className="w-6 h-6 mx-auto text-purple-600 mb-2" />
-                    <p className="text-2xl font-bold">{selectedProperty.numberOfBathrooms}</p>
-                    <p className="text-sm text-gray-500">Bathrooms</p>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-4 text-center">
-                    <Square className="w-6 h-6 mx-auto text-purple-600 mb-2" />
-                    <p className="text-2xl font-bold">{selectedProperty.squareFootage || 'N/A'}</p>
-                    <p className="text-sm text-gray-500">Sq Ft</p>
-                  </div>
-                </div>
-
-                {/* Property Type */}
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-sm px-3 py-1">
-                    {selectedProperty.propertyType}
-                  </Badge>
-                </div>
-
+                
                 {/* Description */}
                 {selectedProperty.description && (
-                  <div className="bg-gray-50 rounded-xl p-4">
-                    <h4 className="font-semibold text-gray-900 mb-2">About This Property</h4>
+                  <div>
+                    <h4 className="text-lg font-semibold mb-3">About This Property</h4>
                     <p className="text-gray-600 leading-relaxed">{selectedProperty.description}</p>
                   </div>
                 )}
+                
+                {/* Additional Details */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {selectedProperty.availableFrom && (
+                    <div className="flex items-center gap-3 p-4 bg-green-50 rounded-lg">
+                      <Calendar className="w-5 h-5 text-green-600" />
+                      <div>
+                        <p className="text-sm text-gray-500">Available From</p>
+                        <p className="font-medium text-green-700">
+                          {new Date(selectedProperty.availableFrom).toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric' 
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3 p-4 bg-purple-50 rounded-lg">
+                    <DollarSign className="w-5 h-5 text-purple-600" />
+                    <div>
+                      <p className="text-sm text-gray-500">Monthly Rent</p>
+                      <p className="font-medium text-purple-700">${selectedProperty.monthlyRent.toLocaleString()}</p>
+                    </div>
+                  </div>
+                </div>
 
                 {/* Metadata */}
                 <div className="flex flex-wrap gap-4 text-sm text-gray-500 pt-4 border-t">
@@ -434,9 +483,9 @@ export function AllProperties() {
                   <span>•</span>
                   <span>Landlord ID: #{selectedProperty.landlordId}</span>
                 </div>
-
-                {/* Actions */}
-                <div className="flex gap-3 pt-2">
+                
+                {/* Footer Actions */}
+                <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t">
                   <Button variant="outline" onClick={() => setIsViewDialogOpen(false)} className="flex-1">
                     Close
                   </Button>

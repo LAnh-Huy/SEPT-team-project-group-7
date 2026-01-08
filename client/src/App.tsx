@@ -9,7 +9,6 @@ import { LandlordDashboard } from './components/LandlordDashboard';
 import { PropertyManagerDashboard } from './components/PropertyManagerDashboard';
 import { AdminDashboard } from './components/AdminDashboard';
 import { FloatingChatbox } from './components/FloatingChatbox';
-import { PropertyDetailPage } from './components/tenant/PropertyDetailPage';
 import { saveSession, loadSession, clearSession } from './lib/session';
 
 // Re-export User type for other components
@@ -74,12 +73,6 @@ export default function App() {
           } />
           <Route path="/signup" element={
             currentUser ? <Navigate to="/" replace /> : <SignupPage />
-          } />
-          <Route path="/property/:propertyId" element={
-            currentUser ? <PropertyDetailPage /> : <Navigate to="/login" replace />
-          } />
-          <Route path="/property/:propertyId/edit" element={
-            currentUser ? <PropertyDetailPage /> : <Navigate to="/login" replace />
           } />
           <Route path="/" element={renderDashboard()} />
           <Route path="*" element={<Navigate to="/" replace />} />

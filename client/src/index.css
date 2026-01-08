@@ -2496,3 +2496,137 @@ html {
     transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0));
   }
 }
+
+/* Leaflet Map Styles */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  z-index: 1;
+}
+
+.custom-property-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+.custom-center-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* Force Leaflet map visibility */
+.leaflet-pane {
+  z-index: 400 !important;
+}
+
+.leaflet-tile-pane {
+  z-index: 200 !important;
+}
+
+.leaflet-overlay-pane {
+  z-index: 400 !important;
+}
+
+.leaflet-marker-pane {
+  z-index: 600 !important;
+}
+
+.leaflet-tooltip-pane {
+  z-index: 650 !important;
+}
+
+.leaflet-popup-pane {
+  z-index: 700 !important;
+}
+
+.leaflet-control {
+  z-index: 800 !important;
+}
+
+.leaflet-tile {
+  visibility: visible !important;
+}
+
+.leaflet-tile-container {
+  visibility: visible !important;
+}
+
+/* Additional Leaflet fixes */
+.leaflet-container img {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.leaflet-tile-loaded {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+.leaflet-fade-anim .leaflet-tile {
+  opacity: 1 !important;
+}
+
+.leaflet-layer {
+  position: absolute !important;
+}
+
+img.leaflet-tile {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+/* CRITICAL: Override global image styles for Leaflet tiles */
+.leaflet-container img.leaflet-tile,
+.leaflet-tile-pane img,
+.leaflet-layer img {
+  max-width: none !important;
+  max-height: none !important;
+  width: 256px !important;
+  height: 256px !important;
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  position: absolute !important;
+}
+
+.leaflet-tile-container {
+  pointer-events: none;
+  position: absolute !important;
+  visibility: visible !important;
+}
+
+.leaflet-pane,
+.leaflet-tile-pane,
+.leaflet-overlay-pane,
+.leaflet-shadow-pane,
+.leaflet-marker-pane,
+.leaflet-tooltip-pane,
+.leaflet-popup-pane {
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.leaflet-map-pane {
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* PropertyMap specific styles */
+#property-map {
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 1;
+}
+
+#property-map .leaflet-container {
+  width: 100% !important;
+  height: 100% !important;
+}

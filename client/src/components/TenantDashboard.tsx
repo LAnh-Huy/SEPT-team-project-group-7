@@ -230,7 +230,7 @@ export function TenantDashboard({ user, onLogout }: TenantDashboardProps) {
           </TabsContent>
 
           {/* Other Tabs */}
-          <TabsContent value="search">
+          <TabsContent value="search" className="w-full">
             <PropertySearch />
           </TabsContent>
           <TabsContent value="payments">
