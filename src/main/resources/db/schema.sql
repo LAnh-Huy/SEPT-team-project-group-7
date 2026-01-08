@@ -6,6 +6,17 @@
 -- HOW TO USE:
 -- Run this script in MySQL to create all tables:
 --   mysql -u root -p rentmate_db < schema.sql
+-- # Add mock data
+-- mysql -u root -pSept2025! rentmate_db < src/main/resources/db/mock_data.sql
+--
+-- Update database with this schema
+-- mysql -u root -pSept2025! rentmate_db < src/main/resources/db/schema.sql
+--
+-- # Remove mock data
+-- mysql -u root -pSept2025! rentmate_db < src/main/resources/db/cleanup_mock_data.sql
+
+-- # Extract current database schema
+-- mysqldump -u root -pSept2025! --no-data rentmate_db > current_schema.sql
 -- 
 -- Or copy and paste into MySQL Workbench
 -- ===============================================================================
