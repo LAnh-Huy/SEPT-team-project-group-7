@@ -34,5 +34,10 @@ public class WebConfig implements WebMvcConfigurer {
                 // Cache images for 1 hour (3600 seconds) to reduce server load
                 // Browsers will store the image locally and reuse it instead of downloading again
                 .setCachePeriod(3600);
+        // Serve uploaded documents from src/main/resources/docs/
+        // Example: /docs/manual.pdf -> src/main/resources/docs/manual.pdf
+        registry.addResourceHandler("/docs/**")
+            .addResourceLocations("file:src/main/resources/docs/")
+            .setCachePeriod(3600);
     }
 }

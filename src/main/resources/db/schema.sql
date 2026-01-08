@@ -72,8 +72,12 @@ CREATE TABLE IF NOT EXISTS properties (
     CONSTRAINT fk_property_manager FOREIGN KEY (property_manager_id) REFERENCES users(user_id) ON DELETE SET NULL,
     INDEX idx_availability (availability_status),
     INDEX idx_location (city, state_province),
+    INDEX idx_rent_range (monthly_rent)    CONSTRAINT fk_landlord FOREIGN KEY (landlord_id) REFERENCES users(user_id),
+    CONSTRAINT fk_property_manager FOREIGN KEY (manager_id) REFERENCES users(user_id),
+    INDEX idx_availability (availability_status),
+    INDEX idx_location (city, state_province),
     INDEX idx_rent_range (monthly_rent),
-    INDEX idx_property_manager (property_manager_id)
+    INDEX idx_manager (manager_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
@@ -342,6 +346,51 @@ CREATE TABLE IF NOT EXISTS notifications (
     message TEXT NOT NULL,
     related_id BIGINT,
     related_type VARCHAR(100),
+BIGINT NULL,
+    property_id BIGINT NULL,
+    uploaded_by BIGINT NOT NULL,
+    document_name VARCHAR(255) NOT NULL,
+    document_type ENUM('LEASE_AGREEMENT', 'INVOICE', 'RECEIPT', 'INSPECTION_REPORT', 'OTHER') NOT NULL,
+    document_url VARCHAR(500) NOT NULL,
+    file_size BIGINT,
+    mime_type VARCHAR(100),
+    description TEXT,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    
+    CONSTRAINT fk_document_lease FOREIGN KEY (lease_id) REFERENCES lease_agreements(lease_id),
+    CONSTRAINT fk_document_property FOREIGN KEY (property_id) REFERENCES properties(property_id),
+    CONSTRAINT fk_document_uploader FOREIGN KEY (uploaded_by) REFERENCES users(user_id),
+    INDEX idx_document_type (document_type),
+    INDEX idx_document_lease (lease_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===============================================================================
+-- TABLE 10: property_amenities
+-- ===============================================================================
+-- Purpose: Store amenities/features for properties
+
+CREATE TABLE IF NOT EXISTS property_amenities (
+    amenity_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    property_id BIGINT NOT NULL,
+    amenity_name VARCHAR(100) NOT NULL,
+    amenity_category ENUM('UTILITY', 'APPLIANCE', 'FACILITY', 'OUTDOOR', 'OTHER'),
+    
+    CONSTRAINT fk_amenity_property FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE CASCADE,
+    INDEX idx_property_amenities (property_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ===============================================================================
+-- TABLE 11: notifications
+-- ===============================================================================
+-- Purpose: Store system notifications for users
+
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    notification_type ENUM('PAYMENT_DUE', 'PAYMENT_RECEIVED', 'MAINTENANCE_UPDATE', 'MESSAGE', 'LEASE_EXPIRING', 'OTHER'),
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    related_id BIGINT,
     is_read BOOLEAN DEFAULT FALSE,
     read_at TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
