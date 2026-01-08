@@ -18,12 +18,14 @@ import com.rentmate.dto.message.ConversationDTO;
 import com.rentmate.dto.message.MessageDTO;
 import com.rentmate.dto.message.SendMessageRequest;
 import com.rentmate.models.Message;
+import com.rentmate.models.Notification.NotificationType;
 import com.rentmate.models.Property;
 import com.rentmate.models.User;
 import com.rentmate.repositories.MessageRepository;
 import com.rentmate.repositories.PropertyRepository;
 import com.rentmate.repositories.UserRepository;
 import com.rentmate.services.MessageService;
+import com.rentmate.services.NotificationService;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -44,14 +46,17 @@ public class MessageServiceImpl implements MessageService {
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
     private final PropertyRepository propertyRepository;
+    private final NotificationService notificationService;
 
     @Autowired
     public MessageServiceImpl(MessageRepository messageRepository,
             UserRepository userRepository,
-            PropertyRepository propertyRepository) {
+            PropertyRepository propertyRepository,
+            NotificationService notificationService) {
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
         this.propertyRepository = propertyRepository;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -83,6 +88,25 @@ public class MessageServiceImpl implements MessageService {
         message.setSentAt(LocalDateTime.now());
 
         Message savedMessage = messageRepository.save(message);
+        
+        // Create notification for the receiver about the new message
+        String senderName = sender.getFirstName() + " " + sender.getLastName();
+        String notificationTitle = "New message from " + senderName;
+        String notificationMessage = request.getSubject() != null && !request.getSubject().isEmpty()
+                ? "Subject: " + request.getSubject()
+                : request.getMessageBody().length() > 50 
+                    ? request.getMessageBody().substring(0, 50) + "..."
+                    : request.getMessageBody();
+        
+        notificationService.createNotification(
+                receiver,
+                NotificationType.MESSAGE,
+                notificationTitle,
+                notificationMessage,
+                savedMessage.getMessageId(),
+                "MESSAGE"
+        );
+        
         return MessageDTO.fromEntity(savedMessage);
     }
 
