@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS payments (
     payment_status ENUM('PAID', 'PENDING', 'LATE', 'FAILED') DEFAULT 'PENDING',
     transaction_reference VARCHAR(100),
     notes TEXT,
+    proof_of_payment_url VARCHAR(512),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     
