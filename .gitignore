@@ -88,3 +88,5 @@ node_modules/
 
 package-lock.json
 **/package-lock.json
+.vite/deps/_metadata.json
+.vite/deps/package.json
