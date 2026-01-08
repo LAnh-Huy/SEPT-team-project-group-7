@@ -162,27 +162,29 @@ public class UserController {
     @GetMapping("/property-managers")
     public ResponseEntity<List<Map<String, Object>>> getPropertyManagers() {
         try {
-            List<User> users = userService.getAllUsers();
-            List<Map<String, Object>> propertyManagers = users.stream()
-                    .filter(user -> user.getUserType() == User.UserType.PROPERTY_MANAGER)
+            // Use direct repository query to get only property managers
+            List<User> propertyManagerUsers = userRepository.findByUserType(User.UserType.PROPERTY_MANAGER);
+            List<Map<String, Object>> propertyManagers = propertyManagerUsers.stream()
                     .filter(user -> Boolean.TRUE.equals(user.getIsActive()))
                     .map(user -> {
                         String firstName = user.getFirstName() != null ? user.getFirstName().trim() : "";
                         String lastName = user.getLastName() != null ? user.getLastName().trim() : "";
                         String fullName = (firstName + " " + lastName).trim();
                         
-                        return Map.<String, Object>of(
-                                "id", user.getUserId(),
-                                "email", user.getEmail(),
-                                "firstName", firstName,
-                                "lastName", lastName,
-                                "fullName", fullName
-                        );
+                        java.util.Map<String, Object> result = new java.util.HashMap<>();
+                        result.put("id", user.getUserId());
+                        result.put("email", user.getEmail() != null ? user.getEmail() : "");
+                        result.put("firstName", firstName);
+                        result.put("lastName", lastName);
+                        result.put("fullName", fullName);
+                        return result;
                     })
                     .collect(Collectors.toList());
             return ResponseEntity.ok(propertyManagers);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(List.of(Map.of("error", e.getMessage() != null ? e.getMessage() : "Unknown error")));
         }
     }
 
