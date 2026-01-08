@@ -35,7 +35,7 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
         setLoading(false);
       }
     };
-    fetchProperties();
+    fetchData();
   }, [user.email]);
   
   // Use real property data for stats

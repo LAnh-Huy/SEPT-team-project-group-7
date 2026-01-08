@@ -17,7 +17,7 @@ USE rentmate_db;
 -- ===============================================================================
 -- TABLE 1: users
 -- ===============================================================================
--- Purpose: Store all user accounts (landlords, tenants, property managers)
+-- Purpose: Store all user accounts (landlords, tenants, property managers, admins)
 
 CREATE TABLE IF NOT EXISTS users (
     user_id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -64,20 +64,16 @@ CREATE TABLE IF NOT EXISTS properties (
     availability_status ENUM('AVAILABLE', 'RENTED', 'MAINTENANCE', 'UNAVAILABLE') DEFAULT 'AVAILABLE',
     available_from DATE,
     is_active BOOLEAN DEFAULT TRUE,
-    primary_image_url VARCHAR(500),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    primary_image_url VARCHAR(500),
     
     CONSTRAINT fk_landlord FOREIGN KEY (landlord_id) REFERENCES users(user_id),
     CONSTRAINT fk_property_manager FOREIGN KEY (property_manager_id) REFERENCES users(user_id) ON DELETE SET NULL,
     INDEX idx_availability (availability_status),
     INDEX idx_location (city, state_province),
-    INDEX idx_rent_range (monthly_rent)    CONSTRAINT fk_landlord FOREIGN KEY (landlord_id) REFERENCES users(user_id),
-    CONSTRAINT fk_property_manager FOREIGN KEY (manager_id) REFERENCES users(user_id),
-    INDEX idx_availability (availability_status),
-    INDEX idx_location (city, state_province),
     INDEX idx_rent_range (monthly_rent),
-    INDEX idx_manager (manager_id)
+    INDEX idx_property_manager (property_manager_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
@@ -112,7 +108,7 @@ CREATE TABLE IF NOT EXISTS lease_agreements (
     end_date DATE NOT NULL,
     monthly_rent DECIMAL(10,2) NOT NULL,
     security_deposit DECIMAL(10,2) NOT NULL,
-    payment_due_day INT NOT NULL,
+    payment_due_day INT NOT NULL COMMENT 'Day of month (1-31)',
     lease_status ENUM('ACTIVE', 'EXPIRED', 'TERMINATED', 'PENDING') DEFAULT 'PENDING',
     terms_and_conditions TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -136,13 +132,12 @@ CREATE TABLE IF NOT EXISTS payments (
     tenant_id BIGINT NOT NULL,
     landlord_id BIGINT NOT NULL,
     payment_amount DECIMAL(10,2) NOT NULL,
-    payment_date DATE,
+    payment_date DATE NOT NULL,
     payment_due_date DATE NOT NULL,
     payment_method ENUM('CASH', 'BANK_TRANSFER', 'CREDIT_CARD', 'CHECK', 'OTHER'),
     payment_status ENUM('PAID', 'PENDING', 'LATE', 'FAILED') DEFAULT 'PENDING',
     transaction_reference VARCHAR(100),
     notes TEXT,
-    proof_of_payment_url VARCHAR(512),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     
@@ -163,7 +158,7 @@ CREATE TABLE IF NOT EXISTS maintenance_requests (
     property_id BIGINT NOT NULL,
     tenant_id BIGINT NOT NULL,
     landlord_id BIGINT NOT NULL,
-    assigned_to BIGINT NULL,
+    assigned_to BIGINT NULL COMMENT 'Property manager or contractor',
     title VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
     priority ENUM('LOW', 'MEDIUM', 'HIGH', 'URGENT') DEFAULT 'MEDIUM',
@@ -187,7 +182,7 @@ CREATE TABLE IF NOT EXISTS maintenance_requests (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 5.5: maintenance_reminders
+-- TABLE 7: maintenance_reminders
 -- ===============================================================================
 -- Purpose: Store reminders for maintenance requests
 
@@ -212,7 +207,7 @@ CREATE TABLE IF NOT EXISTS maintenance_reminders (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 7: maintenance_images
+-- TABLE 8: maintenance_images
 -- ===============================================================================
 -- Purpose: Store images attached to maintenance requests
 
@@ -230,7 +225,7 @@ CREATE TABLE IF NOT EXISTS maintenance_images (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 8: messages
+-- TABLE 9: messages
 -- ===============================================================================
 -- Purpose: Store in-app messages between users
 
@@ -256,7 +251,7 @@ CREATE TABLE IF NOT EXISTS messages (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 8.1: message_attachments
+-- TABLE 10: message_attachments
 -- ===============================================================================
 -- Purpose: Store file attachments for messages (images and documents)
 
@@ -274,7 +269,7 @@ CREATE TABLE IF NOT EXISTS message_attachments (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 8.2: message_notifications
+-- TABLE 11: message_notifications
 -- ===============================================================================
 -- Purpose: Store notification records for messages
 
@@ -294,32 +289,27 @@ CREATE TABLE IF NOT EXISTS message_notifications (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 9: documents
+-- TABLE 12: documents
 -- ===============================================================================
--- Purpose: Store rental documents (lease agreements, invoices, etc.)
+-- Purpose: Store uploaded documents with metadata
 
 CREATE TABLE IF NOT EXISTS documents (
     document_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    lease_id BIGINT NULL,
-    property_id BIGINT NULL,
-    uploaded_by BIGINT NOT NULL,
-    document_name VARCHAR(255) NOT NULL,
-    document_type ENUM('LEASE_AGREEMENT', 'INVOICE', 'RECEIPT', 'INSPECTION_REPORT', 'OTHER') NOT NULL,
-    document_url VARCHAR(500) NOT NULL,
-    file_size BIGINT,
-    mime_type VARCHAR(100),
-    description TEXT,
+    display_name VARCHAR(255) NOT NULL,
+    document_type VARCHAR(32) NOT NULL,
+    stored_filename VARCHAR(255) NOT NULL,
+    original_filename VARCHAR(255) NOT NULL,
+    content_type VARCHAR(255),
+    size_bytes BIGINT NOT NULL,
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    uploaded_by_email VARCHAR(255),
     
-    CONSTRAINT fk_document_lease FOREIGN KEY (lease_id) REFERENCES lease_agreements(lease_id),
-    CONSTRAINT fk_document_property FOREIGN KEY (property_id) REFERENCES properties(property_id),
-    CONSTRAINT fk_document_uploader FOREIGN KEY (uploaded_by) REFERENCES users(user_id),
     INDEX idx_document_type (document_type),
-    INDEX idx_document_lease (lease_id)
+    INDEX idx_uploaded_by (uploaded_by_email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 10: property_amenities
+-- TABLE 13: property_amenities
 -- ===============================================================================
 -- Purpose: Store amenities/features for properties
 
@@ -334,7 +324,7 @@ CREATE TABLE IF NOT EXISTS property_amenities (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 11: notifications
+-- TABLE 14: notifications
 -- ===============================================================================
 -- Purpose: Store system notifications for users
 
@@ -344,53 +334,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     notification_type VARCHAR(50) NOT NULL,
     title VARCHAR(255) NOT NULL,
     message TEXT NOT NULL,
-    related_id BIGINT,
+    related_id BIGINT COMMENT 'ID of related entity (payment_id, request_id, etc.)',
     related_type VARCHAR(100),
-BIGINT NULL,
-    property_id BIGINT NULL,
-    uploaded_by BIGINT NOT NULL,
-    document_name VARCHAR(255) NOT NULL,
-    document_type ENUM('LEASE_AGREEMENT', 'INVOICE', 'RECEIPT', 'INSPECTION_REPORT', 'OTHER') NOT NULL,
-    document_url VARCHAR(500) NOT NULL,
-    file_size BIGINT,
-    mime_type VARCHAR(100),
-    description TEXT,
-    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    
-    CONSTRAINT fk_document_lease FOREIGN KEY (lease_id) REFERENCES lease_agreements(lease_id),
-    CONSTRAINT fk_document_property FOREIGN KEY (property_id) REFERENCES properties(property_id),
-    CONSTRAINT fk_document_uploader FOREIGN KEY (uploaded_by) REFERENCES users(user_id),
-    INDEX idx_document_type (document_type),
-    INDEX idx_document_lease (lease_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ===============================================================================
--- TABLE 10: property_amenities
--- ===============================================================================
--- Purpose: Store amenities/features for properties
-
-CREATE TABLE IF NOT EXISTS property_amenities (
-    amenity_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    property_id BIGINT NOT NULL,
-    amenity_name VARCHAR(100) NOT NULL,
-    amenity_category ENUM('UTILITY', 'APPLIANCE', 'FACILITY', 'OUTDOOR', 'OTHER'),
-    
-    CONSTRAINT fk_amenity_property FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE CASCADE,
-    INDEX idx_property_amenities (property_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ===============================================================================
--- TABLE 11: notifications
--- ===============================================================================
--- Purpose: Store system notifications for users
-
-CREATE TABLE IF NOT EXISTS notifications (
-    notification_id BIGINT PRIMARY KEY AUTO_INCREMENT,
-    user_id BIGINT NOT NULL,
-    notification_type ENUM('PAYMENT_DUE', 'PAYMENT_RECEIVED', 'MAINTENANCE_UPDATE', 'MESSAGE', 'LEASE_EXPIRING', 'OTHER'),
-    title VARCHAR(255) NOT NULL,
-    message TEXT NOT NULL,
-    related_id BIGINT,
     is_read BOOLEAN DEFAULT FALSE,
     read_at TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -401,7 +346,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================
--- TABLE 12: favorites
+-- TABLE 15: favorites
 -- ===============================================================================
 -- Purpose: Store user's favorite/saved properties
 
