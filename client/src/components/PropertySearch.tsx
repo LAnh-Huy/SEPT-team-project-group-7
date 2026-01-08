@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -6,15 +6,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { Textarea } from './ui/textarea';
-import { Search, MapPin, Home, Bed, Bath, Square, Loader2, Eye, Calendar, DollarSign, ChevronLeft, ChevronRight, Mail, Send } from 'lucide-react';
+import { Search, MapPin, Home, Bed, Bath, Square, Loader2, Eye, Calendar, DollarSign, ChevronLeft, ChevronRight, Mail, Send, Navigation, X, Map } from 'lucide-react';
 import { Badge } from './ui/badge';
 import { api, PropertyDTO, SendMessageRequest } from '../lib/api';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import { loadSession } from '../lib/session';
+import { PropertyMap, calculateDistance } from './PropertyMap';
+
+// Geocoding service using Nominatim (free OpenStreetMap geocoding)
+async function geocodeAddress(address: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`,
+      { headers: { 'User-Agent': 'RentMate Property Search' } }
+    );
+    const data = await response.json();
+    if (data.length > 0) {
+      return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+    }
+    return null;
+  } catch (error) {
+    console.error('Geocoding error:', error);
+    return null;
+  }
+}
 
 export function PropertySearch() {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [city, setCity] = useState('all');
   const [propertyType, setPropertyType] = useState('all');
   const [maxPrice, setMaxPrice] = useState('');
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
@@ -32,6 +49,13 @@ export function PropertySearch() {
   const [sendingMessage, setSendingMessage] = useState(false);
   const [messageSent, setMessageSent] = useState(false);
   const [messageError, setMessageError] = useState<string | null>(null);
+  
+  // Map and distance search state
+  const [locationSearch, setLocationSearch] = useState('');
+  const [centerLocation, setCenterLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [radiusKm, setRadiusKm] = useState<number>(10);
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [hoveredPropertyId, setHoveredPropertyId] = useState<number | null>(null);
 
   // Fetch available properties on mount
   useEffect(() => {
@@ -55,15 +79,15 @@ export function PropertySearch() {
   const handleSearch = () => {
     let filtered = properties.filter(p => p.availabilityStatus === 'AVAILABLE');
 
-    if (searchTerm) {
+    // Apply keyword filter from locationSearch (searches name, address, city)
+    if (locationSearch && !centerLocation) {
+      const searchLower = locationSearch.toLowerCase();
       filtered = filtered.filter(p => 
-        p.propertyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        p.fullAddress.toLowerCase().includes(searchTerm.toLowerCase())
+        p.propertyName.toLowerCase().includes(searchLower) ||
+        p.fullAddress.toLowerCase().includes(searchLower) ||
+        p.city.toLowerCase().includes(searchLower) ||
+        (p.description && p.description.toLowerCase().includes(searchLower))
       );
-    }
-
-    if (city !== 'all') {
-      filtered = filtered.filter(p => p.city === city);
     }
 
     if (propertyType !== 'all') {
@@ -74,8 +98,74 @@ export function PropertySearch() {
       filtered = filtered.filter(p => p.monthlyRent <= parseInt(maxPrice));
     }
 
+    // Apply distance filter if location is set
+    if (centerLocation) {
+      filtered = filtered.filter(p => {
+        if (!p.latitude || !p.longitude) return false; // Exclude properties without coordinates when radius search is active
+        const distance = calculateDistance(centerLocation.lat, centerLocation.lng, p.latitude, p.longitude);
+        return distance <= radiusKm;
+      });
+    }
+
     setFilteredProperties(filtered);
   };
+
+  // Handle location search - tries geocoding first, falls back to keyword search
+  const handleLocationSearch = async () => {
+    if (!locationSearch.trim()) {
+      setCenterLocation(null);
+      handleSearch();
+      return;
+    }
+    
+    setIsSearchingLocation(true);
+    
+    // Try to geocode the address first
+    const coords = await geocodeAddress(locationSearch);
+    if (coords) {
+      // Found coordinates - enable radius search
+      setCenterLocation(coords);
+    } else {
+      // No coordinates found - treat as keyword search
+      setCenterLocation(null);
+      // Search will be triggered by the useEffect
+    }
+    
+    setIsSearchingLocation(false);
+  };
+
+  // Use current GPS location
+  const handleUseCurrentLocation = () => {
+    if (navigator.geolocation) {
+      setIsSearchingLocation(true);
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setCenterLocation({ lat: position.coords.latitude, lng: position.coords.longitude });
+          setLocationSearch('Current Location');
+          setIsSearchingLocation(false);
+        },
+        () => {
+          alert('Could not get your location. Please enter an address manually.');
+          setIsSearchingLocation(false);
+        }
+      );
+    } else {
+      alert('Geolocation is not supported by your browser.');
+    }
+  };
+
+  // Clear location filter
+  const handleClearLocation = () => {
+    setCenterLocation(null);
+    setLocationSearch('');
+  };
+
+  // Re-run search when filters change
+  useEffect(() => {
+    if (properties.length > 0) {
+      handleSearch();
+    }
+  }, [centerLocation, radiusKm, propertyType, maxPrice]);
 
   const openViewDialog = (property: PropertyDTO) => {
     setSelectedProperty(property);
@@ -215,9 +305,6 @@ export function PropertySearch() {
     }
   };
 
-  // Get unique cities from properties
-  const uniqueCities = [...new Set(properties.map(p => p.city))];
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -240,36 +327,85 @@ export function PropertySearch() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Search Properties</CardTitle>
-          <CardDescription>Find your perfect rental home</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            <Search className="w-5 h-5" />
+            Search Properties
+          </CardTitle>
+          <CardDescription>Find your perfect rental home by location, radius, and filters</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-            <div className="space-y-2">
-              <Label htmlFor="search">Keywords</Label>
-              <Input
-                id="search"
-                placeholder="Search by title or address"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+        <CardContent className="space-y-4">
+          {/* Main Search Row */}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+            {/* Location/Keyword Search */}
+            <div className="space-y-2 lg:col-span-3">
+              <Label htmlFor="location">Search Location or Keywords</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="location"
+                  placeholder="Enter address, suburb, or property name..."
+                  value={locationSearch}
+                  onChange={(e) => setLocationSearch(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleLocationSearch()}
+                  className="flex-1"
+                />
+                <Button 
+                  onClick={handleLocationSearch}
+                  disabled={isSearchingLocation}
+                  title="Search"
+                >
+                  {isSearchingLocation ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+                </Button>
+                <Button 
+                  onClick={handleUseCurrentLocation}
+                  disabled={isSearchingLocation}
+                  variant="outline"
+                  title="Use my current location"
+                  className="bg-blue-50 hover:bg-blue-100 border-blue-200"
+                >
+                  <Navigation className="w-4 h-4 text-blue-600" />
+                </Button>
+              </div>
             </div>
 
+            {/* Radius */}
             <div className="space-y-2">
-              <Label htmlFor="city">City</Label>
-              <Select value={city} onValueChange={setCity}>
-                <SelectTrigger id="city">
-                  <SelectValue placeholder="All cities" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Cities</SelectItem>
-                  {uniqueCities.map(c => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="radius" className="flex items-center gap-1">
+                Radius (km)
+                {centerLocation && <Badge className="ml-1 bg-green-600 text-xs">Active</Badge>}
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="radius"
+                  type="number"
+                  placeholder="10"
+                  value={radiusKm}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    if (val >= 1 && val <= 100) setRadiusKm(val);
+                  }}
+                  min={1}
+                  max={100}
+                  disabled={!centerLocation}
+                  className={!centerLocation ? 'bg-gray-100 text-gray-400' : ''}
+                />
+                {centerLocation && (
+                  <Button 
+                    variant="ghost" 
+                    size="icon"
+                    onClick={handleClearLocation}
+                    className="h-9 w-9 text-red-500 hover:text-red-600 hover:bg-red-50"
+                    title="Clear location"
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                )}
+              </div>
+              {!centerLocation && (
+                <p className="text-xs text-gray-400">Search a location first</p>
+              )}
             </div>
 
+            {/* Property Type */}
             <div className="space-y-2">
               <Label htmlFor="type">Property Type</Label>
               <Select value={propertyType} onValueChange={setPropertyType}>
@@ -288,129 +424,164 @@ export function PropertySearch() {
               </Select>
             </div>
 
+            {/* Max Price */}
             <div className="space-y-2">
-              <Label htmlFor="price">Max Price</Label>
+              <Label htmlFor="price">Max Price ($/month)</Label>
               <Input
                 id="price"
                 type="number"
-                placeholder="Maximum price"
+                placeholder="No limit"
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
               />
             </div>
+          </div>
 
-            <div className="flex items-end">
-              <Button onClick={handleSearch} className="w-full">
-                <Search className="w-4 h-4 mr-2" />
-                Search
-              </Button>
+          {/* Active Location Status - Only show when location is set */}
+          {centerLocation && (
+            <div className="flex items-center gap-2 p-2 bg-green-50 rounded-lg border border-green-200 text-sm text-green-700">
+              <MapPin className="w-4 h-4" />
+              <span>Showing properties within <strong>{radiusKm} km</strong> of: <em>{locationSearch}</em></span>
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Map Section - Full Width on Top */}
+      <Card className="overflow-hidden">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Map className="w-5 h-5" />
+            Property Map
+            <span className="text-sm font-normal text-gray-500 ml-2">
+              ({filteredProperties.filter(p => p.latitude && p.longitude).length} properties with locations)
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div style={{ width: '100%', height: '450px', position: 'relative' }}>
+            <PropertyMap
+              properties={filteredProperties}
+              centerLocation={centerLocation}
+              radiusKm={radiusKm}
+              onPropertySelect={(property) => {
+                setCurrentImageIndex(0);
+                openViewDialog(property);
+              }}
+              selectedPropertyId={hoveredPropertyId}
+            />
           </div>
         </CardContent>
       </Card>
 
-      {/* Search Results */}
-      <div className="grid gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {filteredProperties.map((property) => {
-          const isAvailable = property.isActive && property.availabilityStatus === 'AVAILABLE';
-          
-          return (
-          <Card 
-            key={property.propertyId} 
-            className="overflow-hidden bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow"
-          >
-            {/* Image Section */}
-            <div className="relative">
-              <img
-                src={getImageUrl(property.primaryImageUrl)}
-                alt={property.propertyName}
-                style={{ width: '100%', height: '192px', objectFit: 'cover' }}
-                className={!isAvailable ? 'grayscale' : ''}
-                onError={(e) => {
-                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600';
-                }}
-              />
-              {/* Status Badge */}
-              <span style={{ position: 'absolute', top: 0, left: 0, width: '110px', textAlign: 'center', padding: '6px 0', fontSize: '12px', fontWeight: 500 }} className={`${
-                property.availabilityStatus === 'AVAILABLE'
-                  ? 'bg-green-500 text-white' 
-                  : property.availabilityStatus === 'RENTED'
-                  ? 'bg-blue-500 text-white'
-                  : property.availabilityStatus === 'MAINTENANCE'
-                  ? 'bg-yellow-500 text-white'
-                  : 'bg-gray-500 text-white'
-              }`}>
-                {property.availabilityStatus}
-              </span>
-              {/* Overlay for unavailable */}
-              {!isAvailable && (
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                  <span className="bg-white text-gray-900 text-sm font-medium px-4 py-2 rounded">
-                    {!property.isActive ? 'Inactive' : property.availabilityStatus}
-                  </span>
-                </div>
-              )}
-            </div>
+      {/* Property List - Full Width */}
+      <div>
+        <h3 className="text-lg font-semibold mb-4">{filteredProperties.length} Properties Found</h3>
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredProperties.map((property) => {
+            const isAvailable = property.isActive && property.availabilityStatus === 'AVAILABLE';
             
-            {/* Content */}
-            <div className="p-4">
-              {/* Price */}
-              <p className="text-xl font-bold text-gray-900 mb-1">
-                ${property.monthlyRent.toLocaleString()}<span className="text-sm font-normal text-gray-500">/mo</span>
-              </p>
-              
-              {/* Title */}
-              <h3 className="font-medium text-gray-900 mb-1 truncate">{property.propertyName}</h3>
-              
-              {/* Location */}
-              <p className="text-sm text-gray-500 mb-3 flex items-center gap-1">
-                <MapPin className="w-4 h-4" />
-                {property.city}, {property.stateProvince}
-              </p>
-              
-              {/* Features */}
-              <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
-                <span className="flex items-center gap-1">
-                  <Bed className="w-4 h-4" /> {property.numberOfBedrooms || 0}
-                </span>
-                <span className="flex items-center gap-1">
-                  <Bath className="w-4 h-4" /> {property.numberOfBathrooms}
-                </span>
-                {property.squareFootage && (
-                  <span className="flex items-center gap-1">
-                    <Square className="w-4 h-4" /> {property.squareFootage}
-                  </span>
-                )}
-              </div>
-              
-              {/* Button */}
-              <Button 
-                variant="outline"
-                className="w-full" 
-                onClick={() => { setCurrentImageIndex(0); openViewDialog(property); }}
+            return (
+              <Card 
+                key={property.propertyId} 
+                className="overflow-hidden bg-white rounded-lg shadow-sm hover:shadow-md transition-shadow"
               >
-                View Details
-              </Button>
-            </div>
-          </Card>
-        );
-        })}
-      </div>
+                {/* Image Section */}
+                <div className="relative">
+                  <img
+                    src={getImageUrl(property.primaryImageUrl)}
+                    alt={property.propertyName}
+                    style={{ width: '100%', height: '192px', objectFit: 'cover' }}
+                    className={!isAvailable ? 'grayscale' : ''}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=600';
+                    }}
+                  />
+                  {/* Status Badge */}
+                  <span 
+                    style={{ position: 'absolute', top: 0, left: 0, width: '110px', textAlign: 'center', padding: '6px 0', fontSize: '12px', fontWeight: 500 }} 
+                    className={`${
+                      property.availabilityStatus === 'AVAILABLE'
+                        ? 'bg-green-500 text-white' 
+                        : property.availabilityStatus === 'RENTED'
+                        ? 'bg-blue-500 text-white'
+                        : property.availabilityStatus === 'MAINTENANCE'
+                        ? 'bg-yellow-500 text-white'
+                        : 'bg-gray-500 text-white'
+                    }`}
+                  >
+                    {property.availabilityStatus}
+                  </span>
+                  {/* Overlay for unavailable */}
+                  {!isAvailable && (
+                    <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                      <span className="bg-white text-gray-900 text-sm font-medium px-4 py-2 rounded">
+                        {!property.isActive ? 'Inactive' : property.availabilityStatus}
+                      </span>
+                    </div>
+                  )}
+                </div>
+                
+                {/* Content */}
+                <div className="p-4">
+                  {/* Price */}
+                  <p className="text-xl font-bold text-gray-900 mb-1">
+                    ${property.monthlyRent.toLocaleString()}<span className="text-sm font-normal text-gray-500">/mo</span>
+                  </p>
+                  
+                  {/* Title */}
+                  <h3 className="font-medium text-gray-900 mb-1 truncate">{property.propertyName}</h3>
+                  
+                  {/* Location */}
+                  <p className="text-sm text-gray-500 mb-3 flex items-center gap-1">
+                    <MapPin className="w-4 h-4" />
+                    {property.city}, {property.stateProvince}
+                  </p>
+                  
+                  {/* Features */}
+                  <div className="flex items-center gap-4 text-sm text-gray-600 mb-4">
+                    <span className="flex items-center gap-1">
+                      <Bed className="w-4 h-4" /> {property.numberOfBedrooms || 0}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Bath className="w-4 h-4" /> {property.numberOfBathrooms}
+                    </span>
+                    {property.squareFootage && (
+                      <span className="flex items-center gap-1">
+                        <Square className="w-4 h-4" /> {property.squareFootage}
+                      </span>
+                    )}
+                  </div>
+                  
+                  {/* Button */}
+                  <Button 
+                    variant="outline"
+                    className="w-full" 
+                    onClick={() => { setCurrentImageIndex(0); openViewDialog(property); }}
+                  >
+                    View Details
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
 
-      {filteredProperties.length === 0 && (
-        <Card className="border-dashed border-2">
-          <CardContent className="py-16 text-center">
-            <Home className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-600 mb-2">No properties found</h3>
-            <p className="text-gray-600">No properties found matching your criteria.</p>
-            <p className="text-sm text-gray-500 mt-2">Try adjusting your search filters.</p>
-          </CardContent>
-        </Card>
-      )}
+        {filteredProperties.length === 0 && (
+          <Card className="border-dashed border-2">
+            <CardContent className="py-16 text-center">
+              <Home className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+              <h3 className="text-lg font-medium text-gray-600 mb-2">No properties found</h3>
+              <p className="text-gray-600">No properties found matching your criteria.</p>
+              <p className="text-sm text-gray-500 mt-2">Try adjusting your search filters.</p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       {/* View Details Dialog - Enhanced */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[95vh] overflow-y-auto p-0">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
           {selectedProperty && (
             <>
               {/* Image Gallery Section */}
@@ -577,7 +748,7 @@ export function PropertySearch() {
                   <Button variant="outline" onClick={() => setIsViewDialogOpen(false)} className="flex-1">
                     Close
                   </Button>
-<Button 
+                  <Button 
                     className="flex-1 bg-blue-600 hover:bg-blue-700"
                     onClick={openContactDialog}
                   >
