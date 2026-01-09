@@ -53,7 +53,7 @@ services:
     build: ./client
     image: rentmate-frontend:latest
     ports:
-      - "80:80"
+      - "3000:3000"
     depends_on:
       - backend
     environment:
