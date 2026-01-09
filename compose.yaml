@@ -2,8 +2,6 @@ services:
   # 1. Database Service
   db:
     image: mysql:8.0
-    container_name: rentmate-db
-    restart: always
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: rentmate_db
@@ -13,42 +11,70 @@ services:
       - "3306:3306"
     volumes:
       - db_data:/var/lib/mysql
+    networks:
+      - rentmate-network
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == SEPT
+      restart_policy:
+        condition: on-failure
 
   # 2. Backend Service (Spring Boot)
   backend:
     build:
       context: .
-      target: dev # <--- USES STAGE 1 (Maven) SO WE CAN RUN CODE
-    container_name: rentmate-backend
+    image: rentmate-backend:latest
     ports:
       - "8080:8080"
     depends_on:
       - db
-    volumes:
-      - ./src:/app/src        # Syncs your source code
-      - ./pom.xml:/app/pom.xml # Syncs dependency changes
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/rentmate_db?allowPublicKeyRetrieval=true&useSSL=false
       SPRING_DATASOURCE_USERNAME: rentmate_user
       SPRING_DATASOURCE_PASSWORD: rentmate_pass
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-    # Use spring-boot:run for hot reloading instead of java -jar
-    command: mvn spring-boot:run 
+    networks:
+      - rentmate-network
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == SEPT
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 10s 
 
   # 3. Frontend Service (React)
   frontend:
     build: ./client
-    container_name: rentmate-frontend
+    image: rentmate-frontend:latest
     ports:
       - "3000:3000"
     depends_on:
       - backend
     environment:
-      - VITE_API_URL=http://localhost:8080
-    volumes:
-      - ./client:/app           # Syncs the whole frontend folder
-      - /app/node_modules         # <--- CRITICAL: Prevents overwriting container modules with host ones
-    command: npm run dev -- --host
+      - VITE_API_URL=https://rentmate.click
+    networks:
+      - rentmate-network
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == SEPT
+      restart_policy:
+        condition: on-failure
+      update_config:
+        parallelism: 1
+        delay: 10s
+
+networks:
+  rentmate-network:
+    driver: overlay
+    attachable: true
 
 volumes:
   db_data:
