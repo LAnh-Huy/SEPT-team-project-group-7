@@ -80,13 +80,61 @@ export const ENDPOINTS = {
     update: '/api/users/update',
     propertyManagers: '/user/property-managers',
   },
-  // Admin endpoints
+  // Admin endpoints - comprehensive admin functionality
   admin: {
+    // Dashboard & Analytics
+    dashboard: {
+      stats: '/api/admin/dashboard/stats',
+    },
+    analytics: {
+      revenue: '/api/admin/analytics/revenue',
+      userGrowth: '/api/admin/analytics/user-growth',
+    },
+    // User Management
     users: {
-      list: '/user/admin/all',
-      get: (userId: number) => `/api/user/admin/${userId}`,
-      update: (userId: number) => `/api/user/admin/${userId}`,
-      delete: (userId: number) => `/api/user/admin/${userId}`,
+      list: '/api/admin/users',
+      byRole: (role: string) => `/api/admin/users/role/${role}`,
+      get: (userId: number) => `/api/admin/users/${userId}`,
+      create: '/api/admin/users',
+      update: (userId: number) => `/api/admin/users/${userId}`,
+      delete: (userId: number) => `/api/admin/users/${userId}`,
+      deactivate: (userId: number) => `/api/admin/users/${userId}/deactivate`,
+      reactivate: (userId: number) => `/api/admin/users/${userId}/reactivate`,
+      resetPassword: (userId: number) => `/api/admin/users/${userId}/reset-password`,
+    },
+    // Property Management
+    properties: {
+      list: '/api/admin/properties',
+      byStatus: (status: string) => `/api/admin/properties/status/${status}`,
+      get: (propertyId: number) => `/api/admin/properties/${propertyId}`,
+      updateStatus: (propertyId: number) => `/api/admin/properties/${propertyId}/status`,
+      toggleActive: (propertyId: number) => `/api/admin/properties/${propertyId}/active`,
+      reassign: (propertyId: number) => `/api/admin/properties/${propertyId}/reassign`,
+    },
+    // Payment Management
+    payments: {
+      list: '/api/admin/payments',
+      byStatus: (status: string) => `/api/admin/payments/status/${status}`,
+      overdue: '/api/admin/payments/overdue',
+      updateStatus: (paymentId: number) => `/api/admin/payments/${paymentId}/status`,
+    },
+    // Maintenance Management
+    maintenance: {
+      list: '/api/admin/maintenance',
+      byStatus: (status: string) => `/api/admin/maintenance/status/${status}`,
+      urgent: '/api/admin/maintenance/urgent',
+      updateStatus: (requestId: number) => `/api/admin/maintenance/${requestId}/status`,
+      reassign: (requestId: number) => `/api/admin/maintenance/${requestId}/reassign`,
+    },
+    // System
+    system: {
+      health: '/api/admin/system/health',
+      activityLogs: '/api/admin/system/activity-logs',
+    },
+    // Documents
+    documents: {
+      list: '/api/admin/documents',
+      delete: (documentId: number) => `/api/admin/documents/${documentId}`,
     },
   },
   // Property endpoints (for future use)
@@ -138,6 +186,7 @@ export const ENDPOINTS = {
     base: '/api/notifications',
     unread: '/api/notifications/unread',
     unreadCount: '/api/notifications/unread/count',
+    documentsUnreadCount: '/api/notifications/documents/unread/count',
     recent: '/api/notifications/recent',
     byType: (type: string) => `/api/notifications/type/${type}`,
     markAsRead: (notificationId: number) => `/api/notifications/${notificationId}/read`,
@@ -302,6 +351,28 @@ export interface RentedPropertyDTO {
   propertyName: string;
   address: string;
   propertyType: string;
+  leaseStatus: string;
+}
+
+/**
+ * Lease Agreement DTO for displaying lease information.
+ */
+export interface LeaseDTO {
+  leaseId: number;
+  propertyId: number;
+  propertyName: string;
+  propertyAddress: string;
+  tenantId: number;
+  tenantName: string;
+  tenantEmail: string;
+  landlordId: number;
+  landlordName: string;
+  landlordEmail: string;
+  startDate: string;
+  endDate: string;
+  monthlyRent: number;
+  securityDeposit: number;
+  paymentDueDay: number;
   leaseStatus: string;
 }
 
@@ -595,6 +666,33 @@ export interface CreatePropertyRequest {
   primaryImageUrl?: string;
 }
 
+/**
+ * Assign tenant request payload.
+ */
+export interface AssignTenantRequest {
+  tenantEmail: string;
+  startDate?: string;
+  endDate?: string;
+  paymentDueDay?: number;
+  monthlyRent?: number;
+  securityDeposit?: number;
+}
+
+/**
+ * Current tenant info response.
+ */
+export interface TenantInfo {
+  hasTenant: boolean;
+  tenantId?: number;
+  tenantEmail?: string;
+  tenantName?: string;
+  leaseId?: number;
+  leaseStartDate?: string;
+  leaseEndDate?: string;
+  monthlyRent?: number;
+  paymentDueDay?: number;
+}
+
 // =============================================================================
 // HTTP CLIENT
 // =============================================================================
@@ -754,10 +852,24 @@ export const api = {
     },
 
     /**
+     * Get all users for email suggestions.
+     */
+    getAllUsers: async (): Promise<{ id: number; email: string; firstName: string; lastName: string; role: string }[]> => {
+      return fetchApi<{ id: number; email: string; firstName: string; lastName: string; role: string }[]>('/user/admin/all');
+    },
+
+    /**
      * Get all property managers (for landlords to assign to properties).
      */
     getPropertyManagers: async (): Promise<PropertyManagerDTO[]> => {
       return fetchApi<PropertyManagerDTO[]>('/user/property-managers');
+    },
+
+    /**
+     * Get all tenants (for landlords to assign to properties).
+     */
+    getTenants: async (): Promise<PropertyManagerDTO[]> => {
+      return fetchApi<PropertyManagerDTO[]>('/user/tenants');
     },
   },
 
@@ -1235,6 +1347,14 @@ export const api = {
     },
 
     /**
+     * Get unread document notification count for a user.
+     * @param email - User email
+     */
+    getUnreadDocumentCount: async (email: string): Promise<{ count: number }> => {
+      return fetchApi<{ count: number }>(`${ENDPOINTS.notifications.documentsUnreadCount}?email=${encodeURIComponent(email)}`);
+    },
+
+    /**
      * Get recent notifications for a user.
      * @param email - User email
      * @param limit - Maximum number of notifications to return
@@ -1357,6 +1477,17 @@ export const api = {
      */
     getRentedProperties: async (email: string): Promise<RentedPropertyDTO[]> => {
       return fetchApi<RentedPropertyDTO[]>('/api/properties/rented', {
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Get all leases for the current user (tenant, landlord, or property manager).
+     * Returns full lease details including property, tenant, and landlord info.
+     * @param email - User email
+     */
+    getMyLeases: async (email: string): Promise<LeaseDTO[]> => {
+      return fetchApi<LeaseDTO[]>('/api/properties/leases', {
         headers: { 'X-User-Email': email },
       });
     },
@@ -1522,6 +1653,48 @@ export const api = {
         method: 'PATCH',
         headers: { 'X-User-Email': email },
         body: JSON.stringify({ managerId }),
+      });
+    },
+
+    /**
+     * Assign a tenant to a property.
+     * Creates a lease agreement and first payment record.
+     * Only landlords can assign tenants.
+     * @param propertyId - Property ID
+     * @param email - Landlord email
+     * @param request - Tenant assignment details
+     */
+    assignTenant: async (propertyId: number, email: string, request: AssignTenantRequest): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${propertyId}/tenant`, {
+        method: 'POST',
+        headers: { 'X-User-Email': email },
+        body: JSON.stringify(request),
+      });
+    },
+
+    /**
+     * Remove a tenant from a property.
+     * Terminates the active lease.
+     * Only landlords can remove tenants.
+     * @param propertyId - Property ID
+     * @param email - Landlord email
+     */
+    removeTenant: async (propertyId: number, email: string): Promise<PropertyDTO> => {
+      return fetchApi<PropertyDTO>(`/api/properties/${propertyId}/tenant`, {
+        method: 'DELETE',
+        headers: { 'X-User-Email': email },
+      });
+    },
+
+    /**
+     * Get current tenant info for a property.
+     * @param propertyId - Property ID
+     * @param email - User email
+     */
+    getCurrentTenant: async (propertyId: number, email: string): Promise<TenantInfo> => {
+      return fetchApi<TenantInfo>(`/api/properties/${propertyId}/tenant`, {
+        method: 'GET',
+        headers: { 'X-User-Email': email },
       });
     },
   },

@@ -203,24 +203,25 @@ export function NotificationPanel({ userEmail, className }: NotificationPanelPro
   };
 
   return (
-    <div className={`relative ${className || ''}`}>
+    <div className={`relative inline-flex ${className || ''}`}>
       {/* Bell Button */}
       <Button
         ref={buttonRef}
         variant="ghost"
         size="icon"
-        className="relative"
+        className="relative h-7 w-7 p-0"
         onClick={() => setIsOpen(!isOpen)}
       >
         <Bell className="h-5 w-5" />
-        {unreadCount > 0 && (
-          <Badge 
-            className="absolute -top-1 -right-1 h-5 min-w-[20px] flex items-center justify-center p-0 bg-red-500 text-white text-xs rounded-full"
-          >
-            {unreadCount > 99 ? '99+' : unreadCount}
-          </Badge>
-        )}
       </Button>
+      {unreadCount > 0 && (
+        <span 
+          className="absolute -top-1.5 -right-1.5 h-4 w-4 flex items-center justify-center text-[9px] font-bold rounded-full pointer-events-none"
+          style={{ backgroundColor: '#dc2626', color: 'white' }}
+        >
+          {unreadCount > 9 ? '9+' : unreadCount}
+        </span>
+      )}
 
       {/* Dropdown Panel - Absolute position relative to button */}
       {isOpen && (

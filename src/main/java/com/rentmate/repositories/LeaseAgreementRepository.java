@@ -59,4 +59,10 @@ public interface LeaseAgreementRepository extends JpaRepository<LeaseAgreement, 
      * Find lease by tenant and property.
      */
     Optional<LeaseAgreement> findByTenantUserIdAndPropertyPropertyId(Long tenantId, Long propertyId);
+    
+    /**
+     * Find all leases by status.
+     * Used for lease expiration scheduler.
+     */
+    List<LeaseAgreement> findByLeaseStatus(LeaseStatus status);
 }

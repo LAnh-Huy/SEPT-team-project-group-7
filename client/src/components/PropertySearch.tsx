@@ -177,7 +177,6 @@ export function PropertySearch() {
       case 'AVAILABLE': return 'bg-green-600 hover:bg-green-700';
       case 'RENTED': return 'bg-blue-600 hover:bg-blue-700';
       case 'MAINTENANCE': return 'bg-orange-600 hover:bg-orange-700';
-      case 'UNAVAILABLE': return 'bg-gray-600 hover:bg-gray-700';
       default: return 'bg-gray-600 hover:bg-gray-700';
     }
   };
@@ -217,7 +216,6 @@ export function PropertySearch() {
     if (!property.isActive) return 'Currently Inactive';
     if (property.availabilityStatus === 'RENTED') return 'Currently Rented';
     if (property.availabilityStatus === 'MAINTENANCE') return 'Under Maintenance';
-    if (property.availabilityStatus === 'UNAVAILABLE') return 'Currently Unavailable';
     return null;
   };
 

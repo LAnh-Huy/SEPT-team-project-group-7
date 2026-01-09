@@ -6,8 +6,16 @@ import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Badge } from './ui/badge';
-import { Plus, Send, Mail, MailOpen, Loader2, RefreshCw, ChevronDown, ChevronUp, Paperclip, X, FileText, Image as ImageIcon, Download, Eye, ZoomIn, ZoomOut, Trash2 } from 'lucide-react';
+import { Plus, Send, Mail, MailOpen, Loader2, RefreshCw, ChevronDown, ChevronUp, Paperclip, X, FileText, Image as ImageIcon, Download, Eye, ZoomIn, ZoomOut, Trash2, User } from 'lucide-react';
 import { api, MessageDTO, ConversationDTO, SendMessageRequest, MessageAttachmentDTO, API_BASE_URL } from '../lib/api';
+
+interface UserSuggestion {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+}
 
 interface MessagingCenterProps {
   userEmail: string;
@@ -42,12 +50,82 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   
+  // Email suggestion state
+  const [allUsers, setAllUsers] = useState<UserSuggestion[]>([]);
+  const [filteredUsers, setFilteredUsers] = useState<UserSuggestion[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
+  
   // Preview modal state
   const [preview, setPreview] = useState<PreviewState>({
     isOpen: false,
     attachment: null,
     zoom: 100
   });
+
+  // Fetch all users for email suggestions
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const users = await api.users.getAllUsers();
+        // Filter out current user
+        setAllUsers(users.filter(u => u.email !== userEmail));
+      } catch (err) {
+        console.error('Failed to fetch users for suggestions:', err);
+      }
+    };
+    fetchUsers();
+  }, [userEmail]);
+
+  // Filter users based on input
+  useEffect(() => {
+    if (newMessage.receiverEmail.length > 0) {
+      const searchTerm = newMessage.receiverEmail.toLowerCase();
+      const filtered = allUsers.filter(user => 
+        user.email.toLowerCase().includes(searchTerm) ||
+        user.firstName.toLowerCase().includes(searchTerm) ||
+        user.lastName.toLowerCase().includes(searchTerm) ||
+        `${user.firstName} ${user.lastName}`.toLowerCase().includes(searchTerm)
+      ).slice(0, 5); // Limit to 5 suggestions
+      setFilteredUsers(filtered);
+      setShowSuggestions(filtered.length > 0);
+    } else {
+      setFilteredUsers([]);
+      setShowSuggestions(false);
+    }
+  }, [newMessage.receiverEmail, allUsers]);
+
+  // Close suggestions when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        suggestionsRef.current && 
+        !suggestionsRef.current.contains(event.target as Node) &&
+        emailInputRef.current &&
+        !emailInputRef.current.contains(event.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const selectUserEmail = (user: UserSuggestion) => {
+    setNewMessage({ ...newMessage, receiverEmail: user.email });
+    setShowSuggestions(false);
+  };
+
+  const getRoleBadgeColor = (role: string) => {
+    switch (role.toUpperCase()) {
+      case 'LANDLORD': return 'bg-blue-100 text-blue-800';
+      case 'TENANT': return 'bg-green-100 text-green-800';
+      case 'PROPERTY_MANAGER': return 'bg-purple-100 text-purple-800';
+      case 'ADMIN': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
 
   // Fetch messages function (memoized for polling)
   const fetchData = useCallback(async (showLoading = false) => {
@@ -152,7 +230,7 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
       return file.fileType?.startsWith('image/') || false;
     }
     if ('isImage' in file) {
-      return file.isImage;
+      return Boolean(file.isImage);
     }
     return false;
   };
@@ -264,45 +342,82 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
                   New Message
                 </Button>
               </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>New Message</DialogTitle>
-                  <DialogDescription>Send a message to another user</DialogDescription>
+              <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto p-4">
+                <DialogHeader className="pb-2">
+                  <DialogTitle className="text-lg">New Message</DialogTitle>
+                  <DialogDescription className="text-sm">Send a message to another user</DialogDescription>
                 </DialogHeader>
-                <div className="grid gap-4 py-4">
-                  <div className="grid gap-2">
-                    <Label htmlFor="receiverEmail">Recipient Email</Label>
+                <div className="grid gap-3 py-2">
+                  <div className="space-y-1 relative">
+                    <Label htmlFor="receiverEmail" className="text-sm">Recipient Email</Label>
                     <Input
+                      ref={emailInputRef}
                       id="receiverEmail"
                       type="email"
                       value={newMessage.receiverEmail}
                       onChange={(e) => setNewMessage({ ...newMessage, receiverEmail: e.target.value })}
-                      placeholder="Enter recipient email address"
+                      onFocus={() => {
+                        if (filteredUsers.length > 0) setShowSuggestions(true);
+                      }}
+                      placeholder="Start typing to search users..."
+                      className="h-9 text-sm"
+                      autoComplete="off"
                     />
+                    {/* Email Suggestions Dropdown */}
+                    {showSuggestions && filteredUsers.length > 0 && (
+                      <div 
+                        ref={suggestionsRef}
+                        className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto"
+                        style={{ top: '100%' }}
+                      >
+                        {filteredUsers.map((user) => (
+                          <div
+                            key={user.id}
+                            className="flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer border-b last:border-b-0"
+                            onClick={() => selectUserEmail(user)}
+                          >
+                            <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
+                              <User className="w-4 h-4 text-gray-600" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-gray-900 truncate">
+                                {user.firstName} {user.lastName}
+                              </p>
+                              <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                            </div>
+                            <span className={`text-xs px-2 py-0.5 rounded-full ${getRoleBadgeColor(user.role)}`}>
+                              {user.role.replace('_', ' ')}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="subject">Subject</Label>
+                  <div className="space-y-1">
+                    <Label htmlFor="subject" className="text-sm">Subject</Label>
                     <Input
                       id="subject"
                       value={newMessage.subject}
                       onChange={(e) => setNewMessage({ ...newMessage, subject: e.target.value })}
-                      placeholder="Message subject"
+                      placeholder="Subject"
+                      className="h-9 text-sm"
                     />
                   </div>
-                  <div className="grid gap-2">
-                    <Label htmlFor="content">Message</Label>
+                  <div className="space-y-1">
+                    <Label htmlFor="content" className="text-sm">Message</Label>
                     <Textarea
                       id="content"
                       value={newMessage.content}
                       onChange={(e) => setNewMessage({ ...newMessage, content: e.target.value })}
-                      placeholder="Type your message here..."
-                      rows={6}
+                      placeholder="Type your message..."
+                      rows={3}
+                      className="text-sm resize-none"
                     />
                   </div>
                   
                   {/* File Attachments Section */}
-                  <div className="grid gap-2">
-                    <Label>Attachments</Label>
+                  <div className="space-y-1">
+                    <Label className="text-sm">Attachments</Label>
                     <div className="flex items-center gap-2">
                       <input
                         ref={fileInputRef}
@@ -317,32 +432,33 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="h-8 text-xs"
                         onClick={() => fileInputRef.current?.click()}
                       >
-                        <Paperclip className="w-4 h-4 mr-2" />
+                        <Paperclip className="w-3 h-3 mr-1" />
                         Add Files
                       </Button>
                       <span className="text-xs text-gray-500">
-                        Images & documents (max 10MB each)
+                        Max 10MB each
                       </span>
                     </div>
                     
                     {/* Selected Files Preview */}
                     {selectedFiles.length > 0 && (
-                      <div className="mt-2 space-y-2">
+                      <div className="mt-1 space-y-1 max-h-24 overflow-y-auto">
                         {selectedFiles.map((file, index) => (
                           <div
                             key={index}
-                            className="flex items-center justify-between p-2 bg-gray-50 rounded-lg"
+                            className="flex items-center justify-between p-1.5 bg-gray-50 rounded text-xs gap-1"
                           >
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
                               {isImageFile(file) ? (
-                                <ImageIcon className="w-4 h-4 text-blue-500" />
+                                <ImageIcon className="w-3 h-3 text-blue-500 flex-shrink-0" />
                               ) : (
-                                <FileText className="w-4 h-4 text-gray-500" />
+                                <FileText className="w-3 h-3 text-gray-500 flex-shrink-0" />
                               )}
-                              <span className="text-sm truncate max-w-[200px]">{file.name}</span>
-                              <span className="text-xs text-gray-400">
+                              <span className="truncate">{file.name}</span>
+                              <span className="text-gray-400 flex-shrink-0">
                                 ({formatFileSize(file.size)})
                               </span>
                             </div>
@@ -350,9 +466,10 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
                               type="button"
                               variant="ghost"
                               size="sm"
+                              className="h-5 w-5 p-0 flex-shrink-0"
                               onClick={() => removeFile(index)}
                             >
-                              <X className="w-4 h-4" />
+                              <X className="w-3 h-3" />
                             </Button>
                           </div>
                         ))}
@@ -360,19 +477,18 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
                     )}
                   </div>
                 </div>
-                <div className="flex justify-end gap-3">
-                  <Button variant="outline" onClick={() => {
+                <div className="flex justify-end gap-2 pt-2 border-t">
+                  <Button variant="outline" size="sm" className="h-8 text-sm" onClick={() => {
                     setShowNewMessage(false);
                     setSelectedFiles([]);
                   }}>Cancel</Button>
-                  <Button onClick={handleSendMessage} disabled={sending}>
+                  <Button size="sm" className="h-8 text-sm" onClick={handleSendMessage} disabled={sending}>
                     {sending ? (
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
                     ) : (
-                      <Send className="w-4 h-4 mr-2" />
+                      <Send className="w-3 h-3 mr-1" />
                     )}
                     {sending ? 'Sending...' : 'Send'}
-                    {selectedFiles.length > 0 && ` (${selectedFiles.length} files)`}
                   </Button>
                 </div>
               </DialogContent>
@@ -402,32 +518,34 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
                 {messages.slice(0, visibleCount).map((message) => (
                   <div
                     key={message.messageId}
-                    className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                    className={`p-4 border rounded-lg cursor-pointer transition-colors overflow-hidden ${
                       selectedMessage === message.messageId ? 'bg-blue-50 border-blue-200' : 'hover:bg-gray-50'
                     } ${!message.isRead && message.receiverEmail === userEmail ? 'border-l-4 border-l-blue-500' : ''}`}
                     onClick={() => handleSelectMessage(message.messageId)}
                   >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-3">
-                        {!message.isRead && message.receiverEmail === userEmail ? (
-                          <Mail className="w-5 h-5 text-blue-600" />
-                        ) : (
-                          <MailOpen className="w-5 h-5 text-gray-400" />
-                        )}
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm">
+                    <div className="flex items-start justify-between mb-2 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="flex-shrink-0">
+                          {!message.isRead && message.receiverEmail === userEmail ? (
+                            <Mail className="w-5 h-5 text-blue-600" />
+                          ) : (
+                            <MailOpen className="w-5 h-5 text-gray-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm truncate">
                               {message.senderEmail === userEmail ? `To: ${message.receiverName}` : `From: ${message.senderName}`}
                             </span>
                             {!message.isRead && message.receiverEmail === userEmail && (
-                              <Badge variant="default" className="text-xs">New</Badge>
+                              <Badge variant="default" className="text-xs flex-shrink-0">New</Badge>
                             )}
                           </div>
                           <p className="text-xs text-gray-600">{new Date(message.sentAt).toLocaleString()}</p>
                         </div>
                       </div>
                     </div>
-                    <h3 className="text-sm mb-1">{message.subject}</h3>
+                    <h3 className="text-sm mb-1 truncate">{message.subject}</h3>
                     {/* Show attachment indicator */}
                     {message.attachments && message.attachments.length > 0 && (
                       <div className="flex items-center gap-1 text-xs text-gray-500 mt-1">
@@ -529,7 +647,7 @@ export function MessagingCenter({ userEmail, userRole }: MessagingCenterProps) {
                           </div>
                         )}
                         
-                        <div className="flex gap-2 mt-4">
+                        <div className="flex flex-wrap gap-2 mt-4">
                           <Button 
                             size="sm" 
                             onClick={(e) => {

@@ -65,6 +65,9 @@ public class JwtRequestFilter extends OncePerRequestFilter {
             "/api/tenants/**", // Tenant endpoints (temporarily public for development)
             "/api/landlords/**", // Landlord endpoints (temporarily public for development)
             "/user/**", // User controller endpoints (profile, property-managers)
+            "/img/**", // Static property images
+            "/uploads/**", // Uploaded files (payments, messages, etc.)
+            "/docs/**", // Documents
             "/api/**" // ALL endpoints public during development
     );
 
@@ -107,7 +110,18 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                 // Load the full user details from database using their email
                 User userDetails = (User) userDetailsService.loadUserByUsername(email);
 
-                // Step 4: Verify the token is still valid (not expired, not tampered with)
+                // Step 4a: Check if the user account is still active
+                if (!Boolean.TRUE.equals(userDetails.getIsActive())) {
+                    // User has been deactivated by admin - clear cookie and reject
+                    Cookie clearCookie = new Cookie(cookieName, null);
+                    clearCookie.setPath("/");
+                    clearCookie.setHttpOnly(true);
+                    clearCookie.setMaxAge(0); // Delete the cookie
+                    response.addCookie(clearCookie);
+                    throw new BadCredentialsException("Your account has been deactivated");
+                }
+
+                // Step 4b: Verify the token is still valid (not expired, not tampered with)
                 if (jwtUtils.isTokenValid(jwt, userDetails.getUsername())) {
                     // Token is good! Create an authentication object for Spring Security
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(

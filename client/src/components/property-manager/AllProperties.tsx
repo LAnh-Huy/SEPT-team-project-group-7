@@ -10,9 +10,14 @@ import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
 import { api, PropertyDTO } from '../../lib/api';
 
-const AVAILABILITY_STATUSES = ['AVAILABLE', 'RENTED', 'MAINTENANCE', 'UNAVAILABLE'];
+// Removed UNAVAILABLE - use isActive toggle instead for inactive status
+const AVAILABILITY_STATUSES = ['AVAILABLE', 'RENTED', 'MAINTENANCE'];
 
-export function AllProperties() {
+interface AllPropertiesProps {
+  userEmail: string;
+}
+
+export function AllProperties({ userEmail }: AllPropertiesProps) {
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -21,12 +26,13 @@ export function AllProperties() {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [selectedProperty, setSelectedProperty] = useState<PropertyDTO | null>(null);
 
-  // Fetch all properties
+  // Fetch only properties assigned to this property manager
   useEffect(() => {
     const fetchProperties = async () => {
       try {
         setLoading(true);
-        const data = await api.properties.getAll();
+        // Use getManagedProperties to only fetch properties assigned to this manager
+        const data = await api.properties.getManagedProperties(userEmail);
         setProperties(data);
         setError(null);
       } catch (err) {
@@ -37,8 +43,10 @@ export function AllProperties() {
       }
     };
 
-    fetchProperties();
-  }, []);
+    if (userEmail) {
+      fetchProperties();
+    }
+  }, [userEmail]);
 
   const filteredProperties = properties.filter(property =>
     property.propertyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -57,7 +65,6 @@ export function AllProperties() {
       case 'AVAILABLE': return 'bg-green-600';
       case 'RENTED': return 'bg-blue-600';
       case 'MAINTENANCE': return 'bg-orange-600';
-      case 'UNAVAILABLE': return 'bg-gray-600';
       default: return 'bg-gray-600';
     }
   };
@@ -432,14 +439,11 @@ export function AllProperties() {
                     <p className="font-medium text-gray-900">Property Status</p>
                     <p className="text-sm text-gray-500">Toggle to activate or deactivate this property</p>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center">
                     <Switch
                       checked={selectedProperty.isActive}
                       onCheckedChange={() => handleActiveToggle(selectedProperty)}
                     />
-                    <Label className={`text-sm font-medium ${selectedProperty.isActive ? 'text-green-600' : 'text-gray-500'}`}>
-                      {selectedProperty.isActive ? 'Active' : 'Inactive'}
-                    </Label>
                   </div>
                 </div>
                 

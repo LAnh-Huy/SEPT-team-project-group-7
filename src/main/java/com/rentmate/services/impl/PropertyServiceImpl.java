@@ -1,18 +1,29 @@
 package com.rentmate.services.impl;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.rentmate.dto.property.AssignTenantRequest;
 import com.rentmate.dto.property.CreatePropertyRequest;
 import com.rentmate.dto.property.PropertyDTO;
 import com.rentmate.dto.property.PropertyImageDTO;
+import com.rentmate.models.LeaseAgreement;
+import com.rentmate.models.Payment;
 import com.rentmate.models.Property;
+import com.rentmate.models.Notification;
+import com.rentmate.models.User;
+import com.rentmate.repositories.LeaseAgreementRepository;
+import com.rentmate.repositories.PaymentRepository;
 import com.rentmate.repositories.PropertyImageRepository;
 import com.rentmate.repositories.PropertyRepository;
 import com.rentmate.repositories.UserRepository;
+import com.rentmate.repositories.NotificationRepository;
 import com.rentmate.services.PropertyService;
 
 @Service
@@ -26,6 +37,15 @@ public class PropertyServiceImpl implements PropertyService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
+    private LeaseAgreementRepository leaseAgreementRepository;
+
+    @Autowired
+    private PaymentRepository paymentRepository;
 
     private PropertyDTO toPropertyDTOWithImages(Property property) {
         PropertyDTO dto = PropertyDTO.fromEntity(property);
@@ -283,6 +303,32 @@ public class PropertyServiceImpl implements PropertyService {
 
         property.setPropertyManagerId(managerId);
         Property saved = propertyRepository.save(property);
+        
+        // Send notification to the property manager when they are assigned
+        if (managerId != null) {
+            userRepository.findById(managerId).ifPresent(manager -> {
+                userRepository.findById(landlordId).ifPresent(landlord -> {
+                    String title = "New Property Assignment";
+                    String message = String.format(
+                        "You have been assigned to manage the property '%s' at %s by %s %s.",
+                        property.getPropertyName(),
+                        property.getAddressLine1() + ", " + property.getCity(),
+                        landlord.getFirstName(),
+                        landlord.getLastName()
+                    );
+                    Notification notification = new Notification(
+                        manager,
+                        Notification.NotificationType.PROPERTY_ASSIGNED,
+                        title,
+                        message,
+                        propertyId,
+                        "PROPERTY"
+                    );
+                    notificationRepository.save(notification);
+                });
+            });
+        }
+        
         return toPropertyDTOWithImages(saved);
     }
 
@@ -292,5 +338,161 @@ public class PropertyServiceImpl implements PropertyService {
                 .filter(p -> managerId.equals(p.getPropertyManagerId()))
                 .map(this::toPropertyDTOWithImages)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public PropertyDTO assignTenant(Long propertyId, Long landlordId, AssignTenantRequest request) {
+        Property property = propertyRepository.findById(propertyId)
+                .orElseThrow(() -> new RuntimeException("Property not found with id: " + propertyId));
+
+        // Only the landlord who owns the property can assign a tenant
+        if (!property.getLandlordId().equals(landlordId)) {
+            throw new RuntimeException("Only the property owner can assign a tenant");
+        }
+
+        // Check if property already has an active lease
+        leaseAgreementRepository.findByPropertyPropertyIdAndLeaseStatus(propertyId, LeaseAgreement.LeaseStatus.ACTIVE)
+                .ifPresent(lease -> {
+                    throw new RuntimeException("Property already has an active tenant. Remove the current tenant first.");
+                });
+
+        // Find the tenant by email
+        User tenant = userRepository.findByEmail(request.getTenantEmail())
+                .orElseThrow(() -> new RuntimeException("Tenant not found with email: " + request.getTenantEmail()));
+
+        // Verify the user is a tenant
+        if (tenant.getUserType() != User.UserType.TENANT) {
+            throw new RuntimeException("The user is not a tenant");
+        }
+
+        // Get the landlord
+        User landlord = userRepository.findById(landlordId)
+                .orElseThrow(() -> new RuntimeException("Landlord not found"));
+
+        // Create lease agreement
+        LeaseAgreement lease = new LeaseAgreement();
+        lease.setProperty(property);
+        lease.setTenant(tenant);
+        lease.setLandlord(landlord);
+        lease.setStartDate(request.getStartDate() != null ? request.getStartDate() : LocalDate.now());
+        lease.setEndDate(request.getEndDate() != null ? request.getEndDate() : lease.getStartDate().plusYears(1));
+        lease.setMonthlyRent(request.getMonthlyRent() != null ? request.getMonthlyRent() : property.getMonthlyRent());
+        lease.setSecurityDeposit(request.getSecurityDeposit() != null ? request.getSecurityDeposit() : 
+                (property.getSecurityDeposit() != null ? property.getSecurityDeposit() : BigDecimal.ZERO));
+        lease.setPaymentDueDay(request.getPaymentDueDay() != null ? request.getPaymentDueDay() : 1);
+        lease.setLeaseStatus(LeaseAgreement.LeaseStatus.ACTIVE);
+
+        LeaseAgreement savedLease = leaseAgreementRepository.save(lease);
+
+        // Create payment records for each month of the lease
+        LocalDate leaseStart = savedLease.getStartDate();
+        LocalDate leaseEnd = savedLease.getEndDate();
+        int dueDay = savedLease.getPaymentDueDay();
+        
+        // Calculate the number of months in the lease
+        LocalDate currentMonth = leaseStart.withDayOfMonth(1);
+        LocalDate endMonth = leaseEnd.withDayOfMonth(1);
+        
+        while (!currentMonth.isAfter(endMonth)) {
+            Payment payment = new Payment();
+            payment.setLease(savedLease);
+            payment.setTenant(tenant);
+            payment.setLandlord(landlord);
+            payment.setPaymentAmount(savedLease.getMonthlyRent());
+            
+            // Calculate due date for this month's payment
+            int actualDueDay = Math.min(dueDay, currentMonth.lengthOfMonth());
+            LocalDate dueDate = currentMonth.withDayOfMonth(actualDueDay);
+            
+            // If the due date is before the lease start date, adjust to lease start
+            if (dueDate.isBefore(leaseStart)) {
+                dueDate = leaseStart;
+            }
+            
+            // If the due date is after the lease end date, skip this payment
+            if (dueDate.isAfter(leaseEnd)) {
+                currentMonth = currentMonth.plusMonths(1);
+                continue;
+            }
+            
+            payment.setPaymentDueDate(dueDate);
+            payment.setPaymentStatus(Payment.PaymentStatus.PENDING);
+            
+            paymentRepository.save(payment);
+            
+            currentMonth = currentMonth.plusMonths(1);
+        }
+
+        // Update property status to RENTED
+        property.setAvailabilityStatus(Property.AvailabilityStatus.RENTED);
+        Property saved = propertyRepository.save(property);
+
+        // Send notification to the tenant
+        String title = "You've been assigned to a property!";
+        String message = String.format(
+            "Congratulations! You have been assigned to rent '%s' at %s. Your lease starts on %s and rent of $%s is due on day %d of each month.",
+            property.getPropertyName(),
+            property.getAddressLine1() + ", " + property.getCity(),
+            savedLease.getStartDate().toString(),
+            savedLease.getMonthlyRent().toString(),
+            savedLease.getPaymentDueDay()
+        );
+        Notification notification = new Notification(
+            tenant,
+            Notification.NotificationType.LEASE_STARTED,
+            title,
+            message,
+            propertyId,
+            "PROPERTY"
+        );
+        notificationRepository.save(notification);
+
+        return toPropertyDTOWithImages(saved);
+    }
+
+    @Override
+    @Transactional
+    public PropertyDTO removeTenant(Long propertyId, Long landlordId) {
+        Property property = propertyRepository.findById(propertyId)
+                .orElseThrow(() -> new RuntimeException("Property not found with id: " + propertyId));
+
+        // Only the landlord who owns the property can remove a tenant
+        if (!property.getLandlordId().equals(landlordId)) {
+            throw new RuntimeException("Only the property owner can remove a tenant");
+        }
+
+        // Find the active lease
+        LeaseAgreement lease = leaseAgreementRepository.findByPropertyPropertyIdAndLeaseStatus(propertyId, LeaseAgreement.LeaseStatus.ACTIVE)
+                .orElseThrow(() -> new RuntimeException("No active lease found for this property"));
+
+        // Delete all pending payments for this lease (payments that haven't been paid yet)
+        paymentRepository.deleteByLeaseIdAndStatus(lease.getLeaseId(), Payment.PaymentStatus.PENDING);
+
+        // Terminate the lease
+        lease.setLeaseStatus(LeaseAgreement.LeaseStatus.TERMINATED);
+        leaseAgreementRepository.save(lease);
+
+        // Update property status to AVAILABLE
+        property.setAvailabilityStatus(Property.AvailabilityStatus.AVAILABLE);
+        Property saved = propertyRepository.save(property);
+
+        // Notify the tenant
+        String title = "Lease Terminated";
+        String message = String.format(
+            "Your lease for '%s' at %s has been terminated by the landlord.",
+            property.getPropertyName(),
+            property.getAddressLine1() + ", " + property.getCity()
+        );
+        Notification notification = new Notification(
+            lease.getTenant(),
+            Notification.NotificationType.LEASE_TERMINATED,
+            title,
+            message,
+            propertyId,
+            "PROPERTY"
+        );
+        notificationRepository.save(notification);
+
+        return toPropertyDTOWithImages(saved);
     }
 }

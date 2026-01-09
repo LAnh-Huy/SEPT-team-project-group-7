@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rentmate.dto.property.AssignTenantRequest;
 import com.rentmate.dto.property.CreatePropertyRequest;
 import com.rentmate.dto.property.PropertyDTO;
 import com.rentmate.models.LeaseAgreement;
@@ -301,5 +302,148 @@ public class PropertyController {
                 .toList();
 
         return ResponseEntity.ok(rentedProperties);
+    }
+
+    // Assign a tenant to a property.
+    // Creates a lease agreement and first payment record.
+    // Automatically changes property status to RENTED.
+    @PostMapping("/{id}/tenant")
+    public ResponseEntity<?> assignTenant(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Email") String email,
+            @RequestBody AssignTenantRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Only landlords can assign tenants
+        if (user.getUserType() != User.UserType.LANDLORD) {
+            return ResponseEntity.status(403).body(Map.of("error", "Only landlords can assign tenants"));
+        }
+
+        try {
+            PropertyDTO updated = propertyService.assignTenant(id, user.getUserId(), request);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // Remove a tenant from a property.
+    // Terminates the active lease and changes property status to AVAILABLE.
+    @DeleteMapping("/{id}/tenant")
+    public ResponseEntity<?> removeTenant(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Email") String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // Only landlords can remove tenants
+        if (user.getUserType() != User.UserType.LANDLORD) {
+            return ResponseEntity.status(403).body(Map.of("error", "Only landlords can remove tenants"));
+        }
+
+        try {
+            PropertyDTO updated = propertyService.removeTenant(id, user.getUserId());
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // Get the current tenant info for a property.
+    @GetMapping("/{id}/tenant")
+    public ResponseEntity<?> getCurrentTenant(
+            @PathVariable Long id,
+            @RequestHeader("X-User-Email") String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        try {
+            // Get the property
+            PropertyDTO property = propertyService.getPropertyById(id);
+            
+            // Check if user is authorized (landlord owner or property manager)
+            boolean isOwner = property.getLandlordId().equals(user.getUserId());
+            boolean isManager = user.getUserId().equals(property.getPropertyManagerId());
+            
+            if (!isOwner && !isManager) {
+                return ResponseEntity.status(403).body(Map.of("error", "Not authorized to view tenant info"));
+            }
+
+            // Find active lease
+            var lease = leaseAgreementRepository.findByPropertyPropertyIdAndLeaseStatus(id, LeaseAgreement.LeaseStatus.ACTIVE);
+            
+            if (lease.isEmpty()) {
+                return ResponseEntity.ok(Map.of("hasTenant", false));
+            }
+
+            LeaseAgreement activeLease = lease.get();
+            return ResponseEntity.ok(Map.of(
+                "hasTenant", true,
+                "tenantId", activeLease.getTenant().getUserId(),
+                "tenantEmail", activeLease.getTenant().getEmail(),
+                "tenantName", activeLease.getTenant().getFirstName() + " " + activeLease.getTenant().getLastName(),
+                "leaseId", activeLease.getLeaseId(),
+                "leaseStartDate", activeLease.getStartDate().toString(),
+                "leaseEndDate", activeLease.getEndDate().toString(),
+                "monthlyRent", activeLease.getMonthlyRent(),
+                "paymentDueDay", activeLease.getPaymentDueDay()
+            ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // Get all leases for the current user (tenant, landlord, or property manager).
+    // Returns lease details including property info, tenant/landlord info, and lease dates.
+    @GetMapping("/leases")
+    public ResponseEntity<?> getMyLeases(@RequestHeader("X-User-Email") String email) {
+        try {
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found: " + email));
+
+            List<LeaseAgreement> leases;
+            
+            if (user.getUserType() == User.UserType.TENANT) {
+                leases = leaseAgreementRepository.findByTenantUserIdOrderByStartDateDesc(user.getUserId());
+            } else if (user.getUserType() == User.UserType.LANDLORD) {
+                leases = leaseAgreementRepository.findByLandlordUserIdOrderByStartDateDesc(user.getUserId());
+            } else {
+                // Property managers see leases for properties they manage
+                leases = leaseAgreementRepository.findAll().stream()
+                        .filter(l -> user.getUserId().equals(l.getProperty().getPropertyManagerId()))
+                        .sorted((a, b) -> b.getStartDate().compareTo(a.getStartDate()))
+                        .collect(java.util.stream.Collectors.toList());
+            }
+
+            List<Map<String, Object>> leaseList = leases.stream()
+                    .map(lease -> {
+                        java.util.Map<String, Object> result = new java.util.HashMap<>();
+                        result.put("leaseId", lease.getLeaseId());
+                        result.put("propertyId", lease.getProperty().getPropertyId());
+                        result.put("propertyName", lease.getProperty().getPropertyName());
+                        result.put("propertyAddress", lease.getProperty().getAddressLine1() + ", " + 
+                                lease.getProperty().getCity() + ", " + lease.getProperty().getStateProvince());
+                        result.put("tenantId", lease.getTenant().getUserId());
+                        result.put("tenantName", lease.getTenant().getFirstName() + " " + lease.getTenant().getLastName());
+                        result.put("tenantEmail", lease.getTenant().getEmail());
+                        result.put("landlordId", lease.getLandlord().getUserId());
+                        result.put("landlordName", lease.getLandlord().getFirstName() + " " + lease.getLandlord().getLastName());
+                        result.put("landlordEmail", lease.getLandlord().getEmail());
+                        result.put("startDate", lease.getStartDate().toString());
+                        result.put("endDate", lease.getEndDate().toString());
+                        result.put("monthlyRent", lease.getMonthlyRent());
+                        result.put("securityDeposit", lease.getSecurityDeposit());
+                        result.put("paymentDueDay", lease.getPaymentDueDay());
+                        result.put("leaseStatus", lease.getLeaseStatus().toString());
+                        return result;
+                    })
+                    .collect(java.util.stream.Collectors.toList());
+
+            return ResponseEntity.ok(leaseList);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() != null ? e.getMessage() : "Unknown error"));
+        }
     }
 }

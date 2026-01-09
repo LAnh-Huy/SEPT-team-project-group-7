@@ -24,6 +24,7 @@ import com.rentmate.models.Payment.PaymentStatus;
 import com.rentmate.models.User;
 import com.rentmate.repositories.PaymentRepository;
 import com.rentmate.repositories.UserRepository;
+import com.rentmate.services.NotificationService;
 import com.rentmate.services.PaymentService;
 
 /**
@@ -39,6 +40,9 @@ public class PaymentServiceImpl implements PaymentService {
 
     @Autowired
     private UserRepository userRepository;
+    
+    @Autowired
+    private NotificationService notificationService;
 
     @Value("${upload.path:uploads}")
     private String uploadPath;
@@ -130,6 +134,15 @@ public class PaymentServiceImpl implements PaymentService {
         payment.setTransactionReference("TXN-" + System.currentTimeMillis());
 
         Payment saved = paymentRepository.save(payment);
+        
+        // Send payment received notification to both tenant and landlord
+        try {
+            notificationService.notifyPaymentReceived(saved.getPaymentId());
+        } catch (Exception e) {
+            // Log error but don't fail the payment confirmation
+            System.err.println("Failed to send payment notification: " + e.getMessage());
+        }
+        
         return PaymentDto.fromEntity(saved);
     }
 
@@ -157,8 +170,9 @@ public class PaymentServiceImpl implements PaymentService {
             // Save file
             Files.write(filePath, fileData);
 
-            // Update payment with proof URL
-            payment.setProofOfPaymentUrl(filePath.toString());
+            // Update payment with proof URL (use relative URL path for frontend)
+            String relativeUrl = "/uploads/payments/" + paymentId + "/" + uniqueFileName;
+            payment.setProofOfPaymentUrl(relativeUrl);
             Payment saved = paymentRepository.save(payment);
             return PaymentDto.fromEntity(saved);
         } catch (IOException e) {
@@ -279,6 +293,15 @@ public class PaymentServiceImpl implements PaymentService {
         }
 
         Payment saved = paymentRepository.save(payment);
+        
+        // Send payment received notification to both tenant and landlord
+        try {
+            notificationService.notifyPaymentReceived(saved.getPaymentId());
+        } catch (Exception e) {
+            // Log error but don't fail the payment update
+            System.err.println("Failed to send payment notification: " + e.getMessage());
+        }
+        
         return PaymentDto.fromEntity(saved);
     }
 

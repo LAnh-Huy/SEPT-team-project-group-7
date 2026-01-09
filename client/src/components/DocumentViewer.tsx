@@ -6,10 +6,15 @@ import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
 import { Badge } from './ui/badge';
-import { Plus, FileText, Download, Eye, Upload } from 'lucide-react';
-import { API_BASE_URL } from '../lib/api';
+import { Plus, FileText, Download, Eye, Upload, Building } from 'lucide-react';
+import { API_BASE_URL, api } from '../lib/api';
 import { loadSession } from '../lib/session';
 import { listDocuments, uploadDocument, type DocumentDTO, type DocumentType } from '../api/documents/documentApi';
+
+interface Property {
+  propertyId: number;
+  propertyName: string;
+}
 
 interface DocumentViewerProps {
   userRole: 'tenant' | 'landlord' | 'property-manager' | 'admin';
@@ -21,12 +26,17 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
   const [newDocument, setNewDocument] = useState({
     name: '',
     type: 'OTHER' as DocumentType,
+    propertyId: null as number | null,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [documents, setDocuments] = useState<DocumentDTO[]>([]);
   const [loadingDocuments, setLoadingDocuments] = useState<boolean>(true);
   const [uploading, setUploading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Properties for dropdown
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [loadingProperties, setLoadingProperties] = useState<boolean>(true);
 
   const [previewOpen, setPreviewOpen] = useState<boolean>(false);
   const [previewDoc, setPreviewDoc] = useState<DocumentDTO | null>(null);
@@ -36,11 +46,14 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
   const sessionUser = useMemo(() => loadSession(), []);
   const email = sessionUser?.email;
 
-  const refreshDocuments = async () => {
+  const refreshDocuments = async (propertyList?: Property[]) => {
     setLoadingDocuments(true);
     setError(null);
     try {
-      const docs = await listDocuments(email);
+      // Use passed properties or current state
+      const propsToUse = propertyList ?? properties;
+      const propertyIds = propsToUse.map(p => p.propertyId);
+      const docs = await listDocuments(email, propertyIds);
       setDocuments(docs);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load documents');
@@ -49,8 +62,38 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
     }
   };
 
+  // Fetch properties based on user role
+  const fetchProperties = async () => {
+    setLoadingProperties(true);
+    try {
+      let props: Property[] = [];
+      
+      if (userRole === 'landlord') {
+        // Landlord: get all their properties
+        const response = await api.properties.getMyProperties(email || '');
+        props = response.map((p: any) => ({ propertyId: p.propertyId, propertyName: p.propertyName }));
+      } else if (userRole === 'property-manager') {
+        // Property Manager: get assigned properties
+        const response = await api.properties.getManagedProperties(email || '');
+        props = response.map((p: any) => ({ propertyId: p.propertyId, propertyName: p.propertyName }));
+      } else if (userRole === 'tenant') {
+        // Tenant: get properties from rented properties
+        const response = await api.properties.getRentedProperties(email || '');
+        props = response.map((p: any) => ({ propertyId: p.propertyId, propertyName: p.propertyName }));
+      }
+      
+      setProperties(props);
+      // Immediately refresh documents with the new properties
+      await refreshDocuments(props);
+    } catch (e) {
+      console.error('Failed to load properties:', e);
+    } finally {
+      setLoadingProperties(false);
+    }
+  };
+
   useEffect(() => {
-    refreshDocuments();
+    fetchProperties();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -91,11 +134,12 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
         name: newDocument.name.trim(),
         type: newDocument.type,
         email,
+        propertyId: newDocument.propertyId,
       });
       setShowUploadDialog(false);
-      setNewDocument({ name: '', type: 'OTHER' });
+      setNewDocument({ name: '', type: 'OTHER', propertyId: null });
       setSelectedFile(null);
-      await refreshDocuments();
+      await refreshDocuments(properties);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed');
     } finally {
@@ -151,6 +195,11 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
   };
 
   const handlePreview = (doc: DocumentDTO) => {
+    if (canInlinePreview(doc)) {
+      window.open(`${API_BASE_URL}${doc.previewUrl}`, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
     setPreviewDoc(doc);
     setPreviewOpen(true);
   };
@@ -165,7 +214,7 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
     if (!open) {
       setError(null);
       setSelectedFile(null);
-      setNewDocument({ name: '', type: 'OTHER' });
+      setNewDocument({ name: '', type: 'OTHER', propertyId: null });
     }
   };
 
@@ -261,7 +310,7 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="docType">Document Type</Label>
-                    <Select value={newDocument.type} onValueChange={(value) => setNewDocument({ ...newDocument, type: value })}>
+                    <Select value={newDocument.type} onValueChange={(value) => setNewDocument({ ...newDocument, type: value as DocumentType })}>
                       <SelectTrigger id="docType">
                         <SelectValue />
                       </SelectTrigger>
@@ -272,6 +321,39 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
                         <SelectItem value="OTHER">Other</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+                  {/* Property Dropdown */}
+                  <div className="grid gap-2">
+                    <Label htmlFor="propertySelect">Share with Property (Optional)</Label>
+                    <Select 
+                      value={newDocument.propertyId?.toString() || 'none'} 
+                      onValueChange={(value) => setNewDocument({ ...newDocument, propertyId: value === 'none' ? null : parseInt(value) })}
+                    >
+                      <SelectTrigger id="propertySelect">
+                        <SelectValue placeholder="Select a property..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">
+                          <div className="flex items-center gap-2">
+                            <Building className="w-4 h-4 text-gray-400" />
+                            <span>No property (private)</span>
+                          </div>
+                        </SelectItem>
+                        {properties.map((property) => (
+                          <SelectItem key={property.propertyId} value={property.propertyId.toString()}>
+                            <div className="flex items-center gap-2">
+                              <Building className="w-4 h-4 text-blue-500" />
+                              <span>{property.propertyName}</span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-gray-500">
+                      {userRole === 'landlord' && 'Documents shared with a property can be viewed by tenants and managers assigned to that property.'}
+                      {userRole === 'tenant' && 'Documents shared with a property can be viewed by the landlord and property manager.'}
+                      {userRole === 'property-manager' && 'Documents shared with a property can be viewed by the landlord and tenants of that property.'}
+                    </p>
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor="file">File</Label>
@@ -339,10 +421,16 @@ export function DocumentViewer({ userRole }: DocumentViewerProps) {
                   </div>
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
-                      <p className="text-sm">{document.name}</p>
+                      <p className="text-sm font-medium">{document.name}</p>
                       <Badge className={getTypeColor(document.type)}>
                         {getTypeLabel(document.type)}
                       </Badge>
+                      {document.propertyName && (
+                        <Badge variant="outline" className="flex items-center gap-1">
+                          <Building className="w-3 h-3" />
+                          {document.propertyName}
+                        </Badge>
+                      )}
                     </div>
                     <div className="flex items-center gap-4 text-xs text-gray-600">
                       <span>Uploaded by: {document.uploadedByEmail || '—'}</span>

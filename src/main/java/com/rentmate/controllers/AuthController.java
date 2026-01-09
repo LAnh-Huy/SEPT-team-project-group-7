@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rentmate.models.Admin;
 import com.rentmate.models.Landlord;
 import com.rentmate.models.PropertyManager;
 import com.rentmate.models.Tenant;
@@ -73,7 +74,15 @@ public class AuthController {
 
         User user = userOptional.get();
 
-        // Step 2: Check if the password they entered matches the hashed password in database
+        // Step 2: Check if the user account is active
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
+            // User account has been deactivated by admin
+            response.put("success", false);
+            response.put("message", "Your account has been deactivated. Please contact support.");
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
+        }
+
+        // Step 3: Check if the password they entered matches the hashed password in database
         // BCrypt compares the plain text password with the stored hash
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             // Password doesn't match
@@ -82,7 +91,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
         }
 
-        // Step 3: Credentials are valid! Prepare the success response
+        // Step 4: Credentials are valid! Prepare the success response
         response.put("success", true);
         response.put("user", buildUserResponse(user));
 
@@ -168,9 +177,19 @@ public class AuthController {
                         null
                 );
                 break;
+            case ADMIN:
+                // Create an admin user who has full system access
+                newUser = new Admin(
+                        request.getEmail(),
+                        hashedPassword,
+                        request.getFirstName(),
+                        request.getLastName(),
+                        request.getPhoneNumber()
+                );
+                break;
             default:
                 response.put("success", false);
-                response.put("message", "Invalid role. Use: TENANT, LANDLORD, or PROPERTY_MANAGER");
+                response.put("message", "Invalid role. Use: TENANT, LANDLORD, PROPERTY_MANAGER, or ADMIN");
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
         }
 
@@ -197,7 +216,7 @@ public class AuthController {
                 .replace("-", "_")
                 .replace(" ", "_");
 
-        // Match it to one of our three user types
+        // Match it to one of our user types
         switch (normalizedRole) {
             case "TENANT":
                 return UserType.TENANT;
@@ -207,6 +226,8 @@ public class AuthController {
             case "PROPERTYMANAGER":
             case "PROPERTY-MANAGER":
                 return UserType.PROPERTY_MANAGER;
+            case "ADMIN":
+                return UserType.ADMIN;
             default:
                 throw new IllegalArgumentException("Unknown role: " + role);
         }

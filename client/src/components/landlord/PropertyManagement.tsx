@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { Plus, Edit, MapPin, Bed, Bath, Square, Trash2, Eye, Loader2, X, Home, Upload, Image, Power, UserPlus, ChevronLeft, ChevronRight, Calendar, DollarSign } from 'lucide-react';
+import { Plus, Edit, MapPin, Bed, Bath, Square, Trash2, Eye, Loader2, X, Home, Upload, Image, Power, UserPlus, ChevronLeft, ChevronRight, Calendar, DollarSign, User, Users } from 'lucide-react';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -9,7 +9,7 @@ import { Textarea } from '../ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Switch } from '../ui/switch';
 import { Label } from '../ui/label';
-import { api, PropertyDTO, CreatePropertyRequest, PropertyImageDTO, PropertyManagerDTO } from '../../lib/api';
+import { api, PropertyDTO, CreatePropertyRequest, PropertyImageDTO, PropertyManagerDTO, AssignTenantRequest, TenantInfo } from '../../lib/api';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../ui/alert-dialog';
 
 interface PropertyManagementProps {
@@ -50,6 +50,64 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
   const [managerSearchQuery, setManagerSearchQuery] = useState('');
   const [assigningManager, setAssigningManager] = useState(false);
   const [loadingManagers, setLoadingManagers] = useState(false);
+  
+  // Tenant assignment state
+  const [isTenantDialogOpen, setIsTenantDialogOpen] = useState(false);
+  const [tenantInfo, setTenantInfo] = useState<TenantInfo | null>(null);
+  const [loadingTenant, setLoadingTenant] = useState(false);
+  const [assigningTenant, setAssigningTenant] = useState(false);
+  const [tenantFormData, setTenantFormData] = useState<AssignTenantRequest>({
+    tenantEmail: '',
+    startDate: new Date().toISOString().slice(0, 10), // YYYY-MM-DD format for date picker
+    paymentDueDay: 1,
+  });
+  const [leaseDurationMonths, setLeaseDurationMonths] = useState(12); // Default 12 months
+  const [tenantSearchQuery, setTenantSearchQuery] = useState('');
+  const [availableTenants, setAvailableTenants] = useState<Array<{ id: number; email: string; fullName: string }>>([]);
+  const [loadingTenants, setLoadingTenants] = useState(false);
+  const [showTenantSuggestions, setShowTenantSuggestions] = useState(false);
+  
+  // Address autocomplete state
+  const [addressQuery, setAddressQuery] = useState('');
+  const [addressSuggestions, setAddressSuggestions] = useState<Array<{
+    display_name: string;
+    lat: string;
+    lon: string;
+    address: {
+      road?: string;
+      house_number?: string;
+      city?: string;
+      town?: string;
+      village?: string;
+      state?: string;
+      postcode?: string;
+      country?: string;
+    };
+  }>>([]);
+  const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
+  const [loadingAddresses, setLoadingAddresses] = useState(false);
+  const addressSearchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  
+  // Edit address autocomplete state
+  const [editAddressQuery, setEditAddressQuery] = useState('');
+  const [editAddressSuggestions, setEditAddressSuggestions] = useState<Array<{
+    display_name: string;
+    lat: string;
+    lon: string;
+    address: {
+      road?: string;
+      house_number?: string;
+      city?: string;
+      town?: string;
+      village?: string;
+      state?: string;
+      postcode?: string;
+      country?: string;
+    };
+  }>>([]);
+  const [showEditAddressSuggestions, setShowEditAddressSuggestions] = useState(false);
+  const [loadingEditAddresses, setLoadingEditAddresses] = useState(false);
+  const editAddressSearchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   
   // Form state
   const [formData, setFormData] = useState<CreatePropertyRequest>({
@@ -121,6 +179,9 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
     setImageFiles([]);
     setImagePreviews([]);
     setPrimaryImageIndex(0);
+    setAddressQuery('');
+    setAddressSuggestions([]);
+    setShowAddressSuggestions(false);
   };
 
   // Handle image file selection
@@ -150,6 +211,154 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
     }
   };
 
+  // Geocode an address to get latitude/longitude
+  const geocodeAddress = async (address: string): Promise<{ lat: number; lng: number } | null> => {
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`,
+        { headers: { 'User-Agent': 'RentMate Property Management' } }
+      );
+      const data = await response.json();
+      if (data.length > 0) {
+        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+      }
+      return null;
+    } catch (error) {
+      console.error('Geocoding error:', error);
+      return null;
+    }
+  };
+
+  // Search for address suggestions using Nominatim
+  const searchAddresses = async (query: string) => {
+    if (query.length < 3) {
+      setAddressSuggestions([]);
+      setShowAddressSuggestions(false);
+      return;
+    }
+
+    setLoadingAddresses(true);
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`,
+        { headers: { 'User-Agent': 'RentMate Property Management' } }
+      );
+      const data = await response.json();
+      setAddressSuggestions(data);
+      setShowAddressSuggestions(data.length > 0);
+    } catch (error) {
+      console.error('Address search error:', error);
+      setAddressSuggestions([]);
+    } finally {
+      setLoadingAddresses(false);
+    }
+  };
+
+  // Handle address input change with debounce
+  const handleAddressInputChange = (value: string) => {
+    setAddressQuery(value);
+    setFormData({ ...formData, addressLine1: value });
+    
+    // Clear previous timeout
+    if (addressSearchTimeout.current) {
+      clearTimeout(addressSearchTimeout.current);
+    }
+    
+    // Debounce the search
+    addressSearchTimeout.current = setTimeout(() => {
+      searchAddresses(value);
+    }, 300);
+  };
+
+  // Select an address from suggestions
+  const selectAddress = (suggestion: typeof addressSuggestions[0]) => {
+    const address = suggestion.address;
+    const streetAddress = [address.house_number, address.road].filter(Boolean).join(' ') || suggestion.display_name.split(',')[0];
+    const city = address.city || address.town || address.village || '';
+    const state = address.state || '';
+    const postalCode = address.postcode || '';
+    const country = address.country || 'USA';
+
+    setFormData({
+      ...formData,
+      addressLine1: streetAddress,
+      city: city,
+      stateProvince: state,
+      postalCode: postalCode,
+      country: country,
+      latitude: parseFloat(suggestion.lat),
+      longitude: parseFloat(suggestion.lon),
+    });
+    setAddressQuery(streetAddress);
+    setShowAddressSuggestions(false);
+    setAddressSuggestions([]);
+  };
+
+  // Search for address suggestions for edit form using Nominatim
+  const searchEditAddresses = async (query: string) => {
+    if (query.length < 3) {
+      setEditAddressSuggestions([]);
+      setShowEditAddressSuggestions(false);
+      return;
+    }
+
+    setLoadingEditAddresses(true);
+    try {
+      const response = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`,
+        { headers: { 'User-Agent': 'RentMate Property Management' } }
+      );
+      const data = await response.json();
+      setEditAddressSuggestions(data);
+      setShowEditAddressSuggestions(data.length > 0);
+    } catch (error) {
+      console.error('Edit address search error:', error);
+      setEditAddressSuggestions([]);
+    } finally {
+      setLoadingEditAddresses(false);
+    }
+  };
+
+  // Handle edit address input change with debounce
+  const handleEditAddressInputChange = (value: string) => {
+    setEditAddressQuery(value);
+    setFormData({ ...formData, addressLine1: value });
+    
+    // Clear previous timeout
+    if (editAddressSearchTimeout.current) {
+      clearTimeout(editAddressSearchTimeout.current);
+    }
+    
+    // Debounce the search
+    editAddressSearchTimeout.current = setTimeout(() => {
+      searchEditAddresses(value);
+    }, 300);
+  };
+
+  // Select an address from edit suggestions
+  const selectEditAddress = (suggestion: typeof editAddressSuggestions[0]) => {
+    const address = suggestion.address;
+    const streetAddress = [address.house_number, address.road].filter(Boolean).join(' ') || suggestion.display_name.split(',')[0];
+    const city = address.city || address.town || address.village || '';
+    const state = address.state || '';
+    const postalCode = address.postcode || '';
+    const country = address.country || 'USA';
+
+    setFormData({
+      ...formData,
+      addressLine1: streetAddress,
+      city: city,
+      stateProvince: state,
+      postalCode: postalCode,
+      country: country,
+      latitude: parseFloat(suggestion.lat),
+      longitude: parseFloat(suggestion.lon),
+    });
+    setEditAddressQuery(streetAddress);
+    setShowEditAddressSuggestions(false);
+    setEditAddressSuggestions([]);
+  };
+
   // Handle form submit for creating property
   const handleCreateProperty = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,8 +373,19 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
 
     try {
       setSubmitting(true);
+      
+      // Auto-geocode the address to get coordinates for map display
+      const fullAddress = `${formData.addressLine1}, ${formData.city}, ${formData.stateProvince}, ${formData.postalCode}, ${formData.country || 'USA'}`;
+      const coordinates = await geocodeAddress(fullAddress);
+      
+      const propertyData = {
+        ...formData,
+        latitude: coordinates?.lat,
+        longitude: coordinates?.lng,
+      };
+      
       // Create property first
-      const createdProperty = await api.properties.create(email, formData);
+      const createdProperty = await api.properties.create(email, propertyData);
       
       // Then upload images
       if (imageFiles.length > 0) {
@@ -191,7 +411,24 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
 
     try {
       setSubmitting(true);
-      await api.properties.update(selectedProperty.propertyId, email, formData);
+      
+      // Auto-geocode the address if it changed
+      const fullAddress = `${formData.addressLine1}, ${formData.city}, ${formData.stateProvince}, ${formData.postalCode}, ${formData.country || 'USA'}`;
+      const oldAddress = `${selectedProperty.addressLine1}, ${selectedProperty.city}, ${selectedProperty.stateProvince}, ${selectedProperty.postalCode}, ${selectedProperty.country}`;
+      
+      let propertyData = { ...formData };
+      if (fullAddress !== oldAddress || !selectedProperty.latitude || !selectedProperty.longitude) {
+        const coordinates = await geocodeAddress(fullAddress);
+        if (coordinates) {
+          propertyData = {
+            ...propertyData,
+            latitude: coordinates.lat,
+            longitude: coordinates.lng,
+          };
+        }
+      }
+      
+      await api.properties.update(selectedProperty.propertyId, email, propertyData);
       
       // Update active status if changed
       if (editIsActive !== selectedProperty.isActive) {
@@ -327,6 +564,10 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
       securityDeposit: property.securityDeposit || 0,
       primaryImageUrl: property.primaryImageUrl || '',
     });
+    // Initialize edit address query with existing address
+    setEditAddressQuery(property.addressLine1);
+    setEditAddressSuggestions([]);
+    setShowEditAddressSuggestions(false);
     // Load existing images for this property
     setExistingImages(property.images || []);
     setEditIsActive(property.isActive);
@@ -456,17 +697,144 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
     }
   };
 
+  // Open tenant assignment dialog
+  const openTenantDialog = async (property: PropertyDTO) => {
+    setSelectedProperty(property);
+    setTenantFormData({
+      tenantEmail: '',
+      startDate: new Date().toISOString().slice(0, 10), // YYYY-MM-DD format
+      paymentDueDay: 1,
+      monthlyRent: property.monthlyRent,
+      securityDeposit: property.securityDeposit,
+    });
+    setLeaseDurationMonths(12); // Reset to default 12 months
+    setTenantSearchQuery('');
+    setShowTenantSuggestions(false);
+    setAvailableTenants([]);
+    setTenantInfo(null);
+    setIsTenantDialogOpen(true);
+    
+    // Fetch current tenant info and available tenants separately to handle errors independently
+    setLoadingTenant(true);
+    setLoadingTenants(true);
+    
+    // Fetch tenant info
+    try {
+      const info = await api.properties.getCurrentTenant(property.propertyId, getUserEmail());
+      setTenantInfo(info);
+    } catch (err) {
+      console.error('Error fetching tenant info:', err);
+      setTenantInfo({ hasTenant: false });
+    } finally {
+      setLoadingTenant(false);
+    }
+    
+    // Fetch available tenants
+    try {
+      const tenants = await api.users.getTenants();
+      console.log('Fetched tenants:', tenants);
+      setAvailableTenants(tenants);
+    } catch (err) {
+      console.error('Error fetching available tenants:', err);
+      setAvailableTenants([]);
+    } finally {
+      setLoadingTenants(false);
+    }
+  };
+
+  // Filter tenants based on search query - only show results when user starts typing
+  const filteredTenants = availableTenants.filter(tenant => {
+    if (!tenantSearchQuery.trim()) return false;
+    const query = tenantSearchQuery.toLowerCase();
+    return (
+      tenant.email.toLowerCase().includes(query) ||
+      tenant.fullName.toLowerCase().includes(query)
+    );
+  });
+
+  // Select a tenant from filtered list
+  const selectTenant = (tenant: { id: number; email: string; fullName: string }) => {
+    setTenantFormData({ ...tenantFormData, tenantEmail: tenant.email });
+    setTenantSearchQuery(tenant.email);
+    setShowTenantSuggestions(false);
+  };
+
+  // Clear tenant selection
+  const clearTenantSelection = () => {
+    setTenantFormData({ ...tenantFormData, tenantEmail: '' });
+    setTenantSearchQuery('');
+  };
+
+  // Assign tenant to property
+  const handleAssignTenant = async () => {
+    if (!selectedProperty || !tenantFormData.tenantEmail) return;
+    
+    try {
+      setAssigningTenant(true);
+      
+      // Use the selected start date directly
+      const startDate = tenantFormData.startDate || new Date().toISOString().slice(0, 10);
+      
+      // Calculate end date by adding duration months to start date
+      const start = new Date(startDate);
+      const end = new Date(start);
+      end.setMonth(end.getMonth() + leaseDurationMonths);
+      end.setDate(end.getDate() - 1); // One day before to get exact duration
+      const endDate = end.toISOString().split('T')[0];
+      
+      const requestData = {
+        ...tenantFormData,
+        startDate,
+        endDate,
+      };
+      
+      await api.properties.assignTenant(selectedProperty.propertyId, getUserEmail(), requestData);
+      setIsTenantDialogOpen(false);
+      await fetchProperties(); // Refresh the list
+      alert('Tenant assigned successfully! Property status has been changed to RENTED.');
+    } catch (err: any) {
+      console.error('Error assigning tenant:', err);
+      const errorMessage = err?.message || 'Failed to assign tenant';
+      alert(errorMessage);
+    } finally {
+      setAssigningTenant(false);
+    }
+  };
+
+  // Remove tenant from property
+  const handleRemoveTenant = async () => {
+    if (!selectedProperty) return;
+    
+    if (!confirm('Are you sure you want to remove the tenant? This will terminate their lease.')) {
+      return;
+    }
+    
+    try {
+      setAssigningTenant(true);
+      await api.properties.removeTenant(selectedProperty.propertyId, getUserEmail());
+      setIsTenantDialogOpen(false);
+      await fetchProperties(); // Refresh the list
+      alert('Tenant removed successfully! Property status has been changed to AVAILABLE.');
+    } catch (err: any) {
+      console.error('Error removing tenant:', err);
+      const errorMessage = err?.message || 'Failed to remove tenant';
+      alert(errorMessage);
+    } finally {
+      setAssigningTenant(false);
+    }
+  };
+
   const getStatusBadgeClass = (status: string) => {
     switch (status) {
       case 'AVAILABLE': return 'bg-green-600 hover:bg-green-700';
       case 'RENTED': return 'bg-blue-600 hover:bg-blue-700';
       case 'MAINTENANCE': return 'bg-orange-600 hover:bg-orange-700';
-      case 'UNAVAILABLE': return 'bg-gray-600 hover:bg-gray-700';
       default: return 'bg-gray-600 hover:bg-gray-700';
     }
   };
 
-  const AVAILABILITY_STATUSES = ['AVAILABLE', 'RENTED', 'MAINTENANCE', 'UNAVAILABLE'];
+  // Removed UNAVAILABLE - use isActive toggle instead for inactive status
+  const AVAILABILITY_STATUSES = ['AVAILABLE', 'RENTED', 'MAINTENANCE'];
 
   // Helper to get full image URL
   const getImageUrl = (url: string | null | undefined): string => {
@@ -608,15 +976,52 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                   Location Details
                 </label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="text-xs text-gray-500 mb-1 block">Address *</label>
-                    <Input 
-                      placeholder="Street address" 
-                      value={formData.addressLine1}
-                      onChange={(e) => setFormData({...formData, addressLine1: e.target.value})}
-                      required
-                      className="bg-white"
-                    />
+                  <div className="md:col-span-2 relative">
+                    <label className="text-xs text-gray-500 mb-1 block">Address * (Start typing to search)</label>
+                    <div className="relative">
+                      <Input 
+                        placeholder="Type address to search (e.g., 123 Main St, New York)" 
+                        value={addressQuery || formData.addressLine1}
+                        onChange={(e) => handleAddressInputChange(e.target.value)}
+                        onFocus={() => addressSuggestions.length > 0 && setShowAddressSuggestions(true)}
+                        onBlur={() => setTimeout(() => setShowAddressSuggestions(false), 200)}
+                        required
+                        className="bg-white pr-8"
+                      />
+                      {loadingAddresses && (
+                        <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-gray-400" />
+                      )}
+                    </div>
+                    {/* Address Suggestions Dropdown */}
+                    {showAddressSuggestions && addressSuggestions.length > 0 && (
+                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                        {addressSuggestions.map((suggestion, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            className="w-full px-4 py-3 text-left hover:bg-blue-50 border-b border-gray-100 last:border-b-0 transition-colors"
+                            onClick={() => selectAddress(suggestion)}
+                          >
+                            <div className="flex items-start gap-2">
+                              <MapPin className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-gray-900 truncate">
+                                  {suggestion.display_name.split(',').slice(0, 2).join(',')}
+                                </p>
+                                <p className="text-xs text-gray-500 truncate">
+                                  {suggestion.display_name}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {formData.latitude && formData.longitude && (
+                      <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
+                        ✓ Location verified: {formData.latitude.toFixed(4)}, {formData.longitude.toFixed(4)}
+                      </p>
+                    )}
                   </div>
                   <div className="md:col-span-2">
                     <label className="text-xs text-gray-500 mb-1 block">Address Line 2</label>
@@ -891,7 +1296,7 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                 </div>
 
                 {/* Manager Info */}
-                <div className="mb-3">
+                <div className="mb-2">
                   {property.propertyManagerId ? (
                     <div className="flex items-center justify-between text-xs bg-blue-50 rounded-lg px-2 py-1.5">
                       <span className="text-blue-700">
@@ -916,6 +1321,36 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                     >
                       <UserPlus className="w-3 h-3 mr-1" />
                       Assign Manager
+                    </Button>
+                  )}
+                </div>
+
+                {/* Tenant Assignment */}
+                <div className="mb-3">
+                  {property.availabilityStatus === 'RENTED' ? (
+                    <div className="flex items-center justify-between text-xs bg-green-50 rounded-lg px-2 py-1.5">
+                      <span className="text-green-700">
+                        <User className="w-3 h-3 inline mr-1" />
+                        Tenant Assigned
+                      </span>
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        className="h-6 px-2 text-xs text-green-600 hover:text-green-800"
+                        onClick={() => openTenantDialog(property)}
+                      >
+                        Manage
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="w-full text-xs h-7 border-green-300 text-green-700 hover:bg-green-50"
+                      onClick={() => openTenantDialog(property)}
+                    >
+                      <Users className="w-3 h-3 mr-1" />
+                      Assign Tenant
                     </Button>
                   )}
                 </div>
@@ -1178,14 +1613,12 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`text-sm ${!editIsActive ? 'font-medium' : 'text-gray-400'}`}>Inactive</span>
+              <div className="flex items-center">
                 <Switch
                   id="active-status"
                   checked={editIsActive}
                   onCheckedChange={setEditIsActive}
                 />
-                <span className={`text-sm ${editIsActive ? 'font-medium text-green-600' : 'text-gray-400'}`}>Active</span>
               </div>
             </div>
 
@@ -1301,15 +1734,52 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                   Location Details
                 </label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="md:col-span-2">
-                    <label className="text-xs text-gray-500 mb-1 block">Address *</label>
-                    <Input 
-                      placeholder="Street address" 
-                      value={formData.addressLine1}
-                      onChange={(e) => setFormData({...formData, addressLine1: e.target.value})}
-                      required
-                      className="bg-white"
-                    />
+                  <div className="md:col-span-2 relative">
+                    <label className="text-xs text-gray-500 mb-1 block">Address * (Start typing to search)</label>
+                    <div className="relative">
+                      <Input 
+                        placeholder="Type address to search (e.g., 123 Main St, New York)" 
+                        value={editAddressQuery || formData.addressLine1}
+                        onChange={(e) => handleEditAddressInputChange(e.target.value)}
+                        onFocus={() => editAddressSuggestions.length > 0 && setShowEditAddressSuggestions(true)}
+                        onBlur={() => setTimeout(() => setShowEditAddressSuggestions(false), 200)}
+                        required
+                        className="bg-white pr-8"
+                      />
+                      {loadingEditAddresses && (
+                        <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-gray-400" />
+                      )}
+                    </div>
+                    {/* Edit Address Suggestions Dropdown */}
+                    {showEditAddressSuggestions && editAddressSuggestions.length > 0 && (
+                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                        {editAddressSuggestions.map((suggestion, index) => (
+                          <button
+                            key={index}
+                            type="button"
+                            className="w-full px-4 py-3 text-left hover:bg-blue-50 border-b border-gray-100 last:border-b-0 transition-colors"
+                            onClick={() => selectEditAddress(suggestion)}
+                          >
+                            <div className="flex items-start gap-2">
+                              <MapPin className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-gray-900 truncate">
+                                  {suggestion.display_name.split(',').slice(0, 2).join(',')}
+                                </p>
+                                <p className="text-xs text-gray-500 truncate">
+                                  {suggestion.display_name}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {formData.latitude && formData.longitude && (
+                      <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
+                        ✓ Location verified: {formData.latitude.toFixed(4)}, {formData.longitude.toFixed(4)}
+                      </p>
+                    )}
                   </div>
                   <div className="md:col-span-2">
                     <label className="text-xs text-gray-500 mb-1 block">Address Line 2</label>
@@ -1600,6 +2070,284 @@ export function PropertyManagement({ landlordId, userEmail }: PropertyManagement
                 'Save'
               )}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Tenant Dialog */}
+      <Dialog open={isTenantDialogOpen} onOpenChange={setIsTenantDialogOpen}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-green-600" />
+              {tenantInfo?.hasTenant ? 'Manage Tenant' : 'Assign Tenant'}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedProperty?.propertyName}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4 space-y-4">
+            {loadingTenant ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+                <span className="ml-2 text-gray-500">Loading tenant info...</span>
+              </div>
+            ) : tenantInfo?.hasTenant ? (
+              // Show current tenant info
+              <div className="space-y-4">
+                <div className="p-4 bg-green-50 rounded-lg border border-green-200">
+                  <h4 className="font-medium text-green-800 mb-3 flex items-center gap-2">
+                    <User className="w-4 h-4" />
+                    Current Tenant
+                  </h4>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Name:</span>
+                      <span className="font-medium">{tenantInfo.tenantName}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Email:</span>
+                      <span className="font-medium">{tenantInfo.tenantEmail}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Lease Start:</span>
+                      <span className="font-medium">{tenantInfo.leaseStartDate}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Lease End:</span>
+                      <span className="font-medium">{tenantInfo.leaseEndDate}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Monthly Rent:</span>
+                      <span className="font-medium">${tenantInfo.monthlyRent?.toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Payment Due Day:</span>
+                      <span className="font-medium">Day {tenantInfo.paymentDueDay} of each month</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="p-3 bg-yellow-50 rounded-lg border border-yellow-200">
+                  <p className="text-xs text-yellow-800">
+                    <strong>Note:</strong> Removing a tenant will terminate their lease and change the property status to AVAILABLE.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              // Show form to assign new tenant
+              <div className="space-y-4">
+                <div>
+                  <Label className="text-sm font-medium">Tenant Email *</Label>
+                  
+                  {/* Search Input */}
+                  <div className="relative mt-1">
+                    <Input
+                      placeholder="Type to search tenant by email..."
+                      value={tenantSearchQuery}
+                      onChange={(e) => {
+                        setTenantSearchQuery(e.target.value);
+                        setShowTenantSuggestions(true);
+                        // Clear selection if user modifies the input
+                        if (tenantFormData.tenantEmail && e.target.value !== tenantFormData.tenantEmail) {
+                          setTenantFormData({ ...tenantFormData, tenantEmail: '' });
+                        }
+                      }}
+                      onFocus={() => setShowTenantSuggestions(true)}
+                      className="pr-8"
+                    />
+                    {tenantSearchQuery && !tenantFormData.tenantEmail && (
+                      <button
+                        type="button"
+                        onClick={clearTenantSelection}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Selected Tenant Badge */}
+                  {tenantFormData.tenantEmail && (
+                    <div className="flex items-center gap-2 p-2 mt-2 bg-green-50 rounded-lg border border-green-200">
+                      <User className="w-4 h-4 text-green-600" />
+                      <span className="text-sm text-green-700 flex-1">
+                        {availableTenants.find(t => t.email === tenantFormData.tenantEmail)?.fullName || tenantFormData.tenantEmail}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearTenantSelection}
+                        className="text-green-600 hover:text-green-800"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Filtered Results */}
+                  {loadingTenants ? (
+                    <div className="flex items-center justify-center py-4">
+                      <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+                      <span className="ml-2 text-sm text-gray-500">Loading tenants...</span>
+                    </div>
+                  ) : !tenantFormData.tenantEmail && tenantSearchQuery.trim() && showTenantSuggestions && (
+                    <div className="border rounded-lg max-h-48 overflow-y-auto mt-2">
+                      {filteredTenants.length > 0 ? (
+                        filteredTenants.map(tenant => (
+                          <button
+                            key={tenant.id}
+                            type="button"
+                            onClick={() => selectTenant(tenant)}
+                            className="w-full text-left px-3 py-2 hover:bg-gray-50 border-b last:border-b-0 transition-colors"
+                          >
+                            <div className="text-sm font-medium text-gray-900">{tenant.email}</div>
+                            <div className="text-xs text-gray-500">{tenant.fullName || 'No name'}</div>
+                          </button>
+                        ))
+                      ) : (
+                        <div className="px-3 py-4 text-center text-sm text-gray-500">
+                          No tenants found matching "{tenantSearchQuery}"
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
+                  {/* Helper text when no search query */}
+                  {!tenantFormData.tenantEmail && !tenantSearchQuery.trim() && !loadingTenants && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Start typing to search for tenants by email or name
+                    </p>
+                  )}
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="startDate" className="text-sm">Lease Start Date</Label>
+                    <Input
+                      id="startDate"
+                      type="date"
+                      value={tenantFormData.startDate}
+                      onChange={(e) => setTenantFormData({ ...tenantFormData, startDate: e.target.value })}
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="leaseDuration" className="text-sm">Lease Duration</Label>
+                    <Select 
+                      value={String(leaseDurationMonths)}
+                      onValueChange={(v) => setLeaseDurationMonths(parseInt(v))}
+                    >
+                      <SelectTrigger className="mt-1">
+                        <SelectValue placeholder="Select duration" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 24 }, (_, i) => i + 1).map(months => (
+                          <SelectItem key={months} value={String(months)}>
+                            {months} {months === 1 ? 'month' : 'months'}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                
+                {/* Calculated end date display */}
+                {tenantFormData.startDate && (
+                  <div className="p-2 bg-gray-50 rounded-lg border">
+                    <p className="text-xs text-gray-600">
+                      Lease will end: <span className="font-medium">
+                        {(() => {
+                          const start = new Date(tenantFormData.startDate);
+                          const end = new Date(start);
+                          end.setMonth(end.getMonth() + leaseDurationMonths);
+                          end.setDate(end.getDate() - 1);
+                          return end.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+                        })()}
+                      </span>
+                    </p>
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="monthlyRent" className="text-sm">Monthly Rent ($)</Label>
+                    <Input
+                      id="monthlyRent"
+                      type="number"
+                      value={tenantFormData.monthlyRent || ''}
+                      onChange={(e) => setTenantFormData({ ...tenantFormData, monthlyRent: parseFloat(e.target.value) || undefined })}
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="paymentDueDay" className="text-sm">Payment Due Day</Label>
+                    <Select 
+                      value={String(tenantFormData.paymentDueDay || 1)}
+                      onValueChange={(v) => setTenantFormData({ ...tenantFormData, paymentDueDay: parseInt(v) })}
+                    >
+                      <SelectTrigger className="mt-1">
+                        <SelectValue placeholder="Select day" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {[1, 5, 10, 15, 20, 25, 28].map(day => (
+                          <SelectItem key={day} value={String(day)}>Day {day}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                
+                <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
+                  <p className="text-xs text-blue-800">
+                    <strong>What happens:</strong> A lease agreement will be created and the first payment record will be generated. The property status will automatically change to RENTED.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter className="gap-2 flex-row">
+            <Button variant="outline" onClick={() => setIsTenantDialogOpen(false)}>
+              Cancel
+            </Button>
+            {loadingTenant ? (
+              <Button disabled className="bg-gray-400">
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Loading...
+              </Button>
+            ) : tenantInfo?.hasTenant ? (
+              <Button 
+                variant="destructive"
+                onClick={handleRemoveTenant}
+                disabled={assigningTenant}
+              >
+                {assigningTenant ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Removing...
+                  </>
+                ) : (
+                  'Remove Tenant'
+                )}
+              </Button>
+            ) : (
+              <Button 
+                onClick={handleAssignTenant}
+                disabled={assigningTenant || !tenantFormData.tenantEmail}
+                style={{ backgroundColor: '#16a34a', color: 'white' }}
+                className="bg-green-600 hover:bg-green-700 text-white font-medium px-4 py-2"
+              >
+                {assigningTenant ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Assigning...
+                  </>
+                ) : (
+                  'Assign Tenant'
+                )}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

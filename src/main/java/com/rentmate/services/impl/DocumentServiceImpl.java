@@ -22,6 +22,7 @@ import com.rentmate.enums.DocumentType;
 import com.rentmate.models.Document;
 import com.rentmate.repositories.DocumentRepository;
 import com.rentmate.services.DocumentService;
+import com.rentmate.services.NotificationService;
 
 @Service
 public class DocumentServiceImpl implements DocumentService {
@@ -30,17 +31,19 @@ public class DocumentServiceImpl implements DocumentService {
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "doc", "docx");
 
     private final DocumentRepository documentRepository;
+    private final NotificationService notificationService;
 
     // Configurable upload directory; defaults to src/main/resources/docs/
     @Value("${app.documents.upload-dir:src/main/resources/docs}")
     private String uploadDir;
 
-    public DocumentServiceImpl(DocumentRepository documentRepository) {
+    public DocumentServiceImpl(DocumentRepository documentRepository, NotificationService notificationService) {
         this.documentRepository = documentRepository;
+        this.notificationService = notificationService;
     }
 
     @Override
-    public Document upload(MultipartFile file, String name, DocumentType type, String uploadedByEmail) throws IOException {
+    public Document upload(MultipartFile file, String name, DocumentType type, String uploadedByEmail, Long propertyId) throws IOException {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File is required");
         }
@@ -86,8 +89,26 @@ public class DocumentServiceImpl implements DocumentService {
         document.setSizeBytes(file.getSize());
         document.setUploadedAt(LocalDateTime.now());
         document.setUploadedByEmail(StringUtils.hasText(uploadedByEmail) ? uploadedByEmail.trim() : null);
+        document.setPropertyId(propertyId);
 
-        return documentRepository.save(document);
+        Document savedDocument = documentRepository.save(document);
+        
+        // Send notifications to property members (landlord, tenant, manager)
+        if (propertyId != null && StringUtils.hasText(uploadedByEmail)) {
+            try {
+                notificationService.notifyDocumentUploaded(
+                        savedDocument.getDocumentId(), 
+                        propertyId, 
+                        uploadedByEmail.trim(), 
+                        name.trim()
+                );
+            } catch (Exception e) {
+                // Log but don't fail the upload if notification fails
+                System.err.println("Failed to send document upload notification: " + e.getMessage());
+            }
+        }
+        
+        return savedDocument;
     }
 
     @Override
@@ -96,6 +117,22 @@ public class DocumentServiceImpl implements DocumentService {
             return documentRepository.findByUploadedByEmailOrderByUploadedAtDesc(uploadedByEmail.trim());
         }
         return documentRepository.findAllByOrderByUploadedAtDesc();
+    }
+
+    @Override
+    public List<Document> listByPropertyIds(List<Long> propertyIds, String email) {
+        if (propertyIds == null || propertyIds.isEmpty()) {
+            // Return only documents uploaded by this user
+            if (StringUtils.hasText(email)) {
+                return documentRepository.findByUploadedByEmailOrderByUploadedAtDesc(email.trim());
+            }
+            return List.of();
+        }
+        // Return documents shared with these properties OR uploaded by the user
+        if (StringUtils.hasText(email)) {
+            return documentRepository.findByPropertyIdsOrUploadedByEmail(propertyIds, email.trim());
+        }
+        return documentRepository.findByPropertyIdInOrderByUploadedAtDesc(propertyIds);
     }
 
     @Override
@@ -114,6 +151,27 @@ public class DocumentServiceImpl implements DocumentService {
             throw new IllegalArgumentException("File not found on disk");
         }
         return resource;
+    }
+
+    @Override
+    public List<Document> listAll() {
+        return documentRepository.findAllByOrderByUploadedAtDesc();
+    }
+
+    @Override
+    public void deleteDocument(Long documentId) {
+        Document document = getById(documentId);
+        
+        // Delete the file from disk
+        try {
+            Path filePath = Paths.get(uploadDir).resolve(document.getStoredFilename()).normalize();
+            Files.deleteIfExists(filePath);
+        } catch (IOException e) {
+            // Log but don't fail - we still want to delete the DB record
+        }
+        
+        // Delete from database
+        documentRepository.delete(document);
     }
 
     private static String getExtension(String filename) {
