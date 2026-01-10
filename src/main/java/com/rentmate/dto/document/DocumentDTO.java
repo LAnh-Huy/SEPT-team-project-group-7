@@ -16,6 +16,8 @@ public class DocumentDTO {
     private String uploadedByEmail;
     private String downloadUrl;
     private String previewUrl;
+    private Long propertyId;
+    private String propertyName;
 
     public static DocumentDTO fromEntity(Document document) {
         DocumentDTO dto = new DocumentDTO();
@@ -29,6 +31,13 @@ public class DocumentDTO {
         dto.uploadedByEmail = document.getUploadedByEmail();
         dto.downloadUrl = "/api/documents/" + document.getDocumentId() + "/download";
         dto.previewUrl = "/api/documents/" + document.getDocumentId() + "/preview";
+        dto.propertyId = document.getPropertyId();
+        return dto;
+    }
+
+    public static DocumentDTO fromEntity(Document document, String propertyName) {
+        DocumentDTO dto = fromEntity(document);
+        dto.propertyName = propertyName;
         return dto;
     }
 
@@ -70,5 +79,17 @@ public class DocumentDTO {
 
     public String getPreviewUrl() {
         return previewUrl;
+    }
+
+    public Long getPropertyId() {
+        return propertyId;
+    }
+
+    public String getPropertyName() {
+        return propertyName;
+    }
+
+    public void setPropertyName(String propertyName) {
+        this.propertyName = propertyName;
     }
 }

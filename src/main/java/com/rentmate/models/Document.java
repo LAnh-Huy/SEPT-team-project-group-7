@@ -47,6 +47,9 @@ public class Document {
     @Column(name = "uploaded_by_email", length = 255)
     private String uploadedByEmail;
 
+    @Column(name = "property_id")
+    private Long propertyId;
+
     public Long getDocumentId() {
         return documentId;
     }
@@ -117,5 +120,13 @@ public class Document {
 
     public void setUploadedByEmail(String uploadedByEmail) {
         this.uploadedByEmail = uploadedByEmail;
+    }
+
+    public Long getPropertyId() {
+        return propertyId;
+    }
+
+    public void setPropertyId(Long propertyId) {
+        this.propertyId = propertyId;
     }
 }

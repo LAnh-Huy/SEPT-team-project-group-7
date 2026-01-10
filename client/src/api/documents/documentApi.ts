@@ -13,6 +13,8 @@ export interface DocumentDTO {
   uploadedByEmail?: string | null;
   downloadUrl: string;
   previewUrl: string;
+  propertyId?: number | null;
+  propertyName?: string | null;
 }
 
 function buildHeaders(email?: string): HeadersInit {
@@ -25,8 +27,15 @@ function buildHeaders(email?: string): HeadersInit {
   return headers;
 }
 
-export async function listDocuments(email?: string): Promise<DocumentDTO[]> {
-  const response = await fetch(`${API_BASE_URL}/api/documents`, {
+export async function listDocuments(email?: string, propertyIds?: number[]): Promise<DocumentDTO[]> {
+  let url = `${API_BASE_URL}/api/documents`;
+  if (propertyIds && propertyIds.length > 0) {
+    const params = new URLSearchParams();
+    propertyIds.forEach(id => params.append('propertyIds', id.toString()));
+    url += `?${params.toString()}`;
+  }
+  
+  const response = await fetch(url, {
     method: 'GET',
     headers: buildHeaders(email),
     credentials: 'include',
@@ -44,11 +53,15 @@ export async function uploadDocument(params: {
   name: string;
   type: DocumentType;
   email?: string;
+  propertyId?: number | null;
 }): Promise<DocumentDTO> {
   const formData = new FormData();
   formData.append('file', params.file);
   formData.append('name', params.name);
   formData.append('type', params.type);
+  if (params.propertyId) {
+    formData.append('propertyId', params.propertyId.toString());
+  }
 
   const response = await fetch(`${API_BASE_URL}/api/documents`, {
     method: 'POST',

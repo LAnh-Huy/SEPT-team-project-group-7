@@ -315,9 +315,12 @@ CREATE TABLE IF NOT EXISTS documents (
     size_bytes BIGINT NOT NULL,
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     uploaded_by_email VARCHAR(255),
+    property_id BIGINT NULL COMMENT 'Property this document is shared with',
     
+    CONSTRAINT fk_document_property FOREIGN KEY (property_id) REFERENCES properties(property_id) ON DELETE SET NULL,
     INDEX idx_document_type (document_type),
-    INDEX idx_uploaded_by (uploaded_by_email)
+    INDEX idx_uploaded_by (uploaded_by_email),
+    INDEX idx_document_property (property_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ===============================================================================

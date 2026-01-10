@@ -1,6 +1,7 @@
 package com.rentmate.controllers;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -20,6 +21,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.rentmate.dto.document.DocumentDTO;
 import com.rentmate.enums.DocumentType;
 import com.rentmate.models.Document;
+import com.rentmate.repositories.PropertyRepository;
 import com.rentmate.services.DocumentService;
 
 @RestController
@@ -27,9 +29,11 @@ import com.rentmate.services.DocumentService;
 public class DocumentController {
 
     private final DocumentService documentService;
+    private final PropertyRepository propertyRepository;
 
-    public DocumentController(DocumentService documentService) {
+    public DocumentController(DocumentService documentService, PropertyRepository propertyRepository) {
         this.documentService = documentService;
+        this.propertyRepository = propertyRepository;
     }
 
     @PostMapping
@@ -37,12 +41,19 @@ public class DocumentController {
             @RequestParam("file") MultipartFile file,
             @RequestParam("name") String name,
             @RequestParam("type") DocumentType type,
+            @RequestParam(value = "propertyId", required = false) Long propertyId,
             @RequestHeader(value = "X-User-Email", required = false) String email) {
         try {
-            Document saved = documentService.upload(file, name, type, email);
+            Document saved = documentService.upload(file, name, type, email, propertyId);
+            DocumentDTO dto = DocumentDTO.fromEntity(saved);
+            // Add property name if propertyId is set
+            if (propertyId != null) {
+                propertyRepository.findById(propertyId)
+                    .ifPresent(p -> dto.setPropertyName(p.getPropertyName()));
+            }
             return ResponseEntity.ok(Map.of(
                     "message", "Document uploaded successfully",
-                    "document", DocumentDTO.fromEntity(saved)
+                    "document", dto
             ));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -53,10 +64,27 @@ public class DocumentController {
 
     @GetMapping
     public ResponseEntity<List<DocumentDTO>> list(
-            @RequestHeader(value = "X-User-Email", required = false) String email) {
-        List<DocumentDTO> docs = documentService.list(email).stream()
-                .map(DocumentDTO::fromEntity)
-                .toList();
+            @RequestHeader(value = "X-User-Email", required = false) String email,
+            @RequestParam(value = "propertyIds", required = false) List<Long> propertyIds) {
+        
+        List<Document> documents;
+        if (propertyIds != null && !propertyIds.isEmpty()) {
+            documents = documentService.listByPropertyIds(propertyIds, email);
+        } else {
+            documents = documentService.list(email);
+        }
+        
+        // Get property names for all documents
+        List<DocumentDTO> docs = new ArrayList<>();
+        for (Document doc : documents) {
+            DocumentDTO dto = DocumentDTO.fromEntity(doc);
+            if (doc.getPropertyId() != null) {
+                propertyRepository.findById(doc.getPropertyId())
+                    .ifPresent(p -> dto.setPropertyName(p.getPropertyName()));
+            }
+            docs.add(dto);
+        }
+        
         return ResponseEntity.ok(docs);
     }
 

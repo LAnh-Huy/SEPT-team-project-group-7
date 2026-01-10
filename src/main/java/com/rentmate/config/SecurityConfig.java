@@ -69,7 +69,10 @@ public class SecurityConfig {
                         "/api/health/**", // Check if server is running
                         "/api/auth/**", // Login, register, logout
                         "/api/mock/**", // Test data endpoints (should be removed in production)
-                        "/api/public/**" // Any other public resources
+                        "/api/public/**", // Any other public resources
+                        "/img/**", // Property images
+                        "/uploads/**", // Uploaded files (payments, etc.)
+                        "/docs/**" // Documents
                 ).permitAll()
                 // Future: Add role-based restrictions here
                 // For example, only landlords should access landlord endpoints:

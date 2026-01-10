@@ -21,14 +21,92 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
   const [properties, setProperties] = useState<PropertyDTO[]>([]);
   const [maintenanceRequests, setMaintenanceRequests] = useState<MaintenanceRequestDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingMaintenanceCount, setPendingMaintenanceCount] = useState(0);
+  const [managedPropertiesCount, setManagedPropertiesCount] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadDocuments, setUnreadDocuments] = useState(0);
+
+  // Track seen/unseen state for tab badges (false = not seen = show badge)
+  // Use v3 key to reset old localStorage data
+  const [seenTabs, setSeenTabs] = useState<Record<string, boolean>>(() => {
+    const stored = localStorage.getItem(`manager_seen_tabs_v3_${user.email}`);
+    return stored ? JSON.parse(stored) : { maintenance: false, properties: false, messages: false, documents: false };
+  });
+
+  // Mark tab as seen when clicked and record the current timestamp
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    if (['maintenance', 'properties', 'messages', 'documents'].includes(tab)) {
+      const newSeenTabs = { ...seenTabs, [tab]: true };
+      setSeenTabs(newSeenTabs);
+      localStorage.setItem(`manager_seen_tabs_v3_${user.email}`, JSON.stringify(newSeenTabs));
+      // Record when this tab was last seen
+      const lastSeenTimes = JSON.parse(localStorage.getItem(`manager_last_seen_v3_${user.email}`) || '{}');
+      lastSeenTimes[tab] = new Date().toISOString();
+      localStorage.setItem(`manager_last_seen_v3_${user.email}`, JSON.stringify(lastSeenTimes));
+    }
+  };
   
-  // Fetch only managed properties from API
+  // Fetch managed properties and maintenance requests from API
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const data = await api.properties.getManagedProperties(user.email);
-        setProperties(data);
+        const [propertiesData, maintenanceData, messagesData, documentsData] = await Promise.all([
+          api.properties.getManagedProperties(user.email),
+          api.maintenance.getAssignedRequests(user.email).catch(() => []),
+          api.messages.getUnreadCount(user.email).catch(() => ({ unreadCount: 0 })),
+          api.notifications.getUnreadDocumentCount(user.email).catch(() => ({ count: 0 }))
+        ]);
+        setProperties(propertiesData);
+        setMaintenanceRequests(maintenanceData);
+        const pendingCount = maintenanceData.filter((r: MaintenanceRequestDTO) => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
+        setPendingMaintenanceCount(pendingCount);
+        setManagedPropertiesCount(propertiesData.length);
+        setUnreadMessages(messagesData.unreadCount);
+        setUnreadDocuments(documentsData.count);
+
+        // Get last seen times
+        const lastSeenTimes = JSON.parse(localStorage.getItem(`manager_last_seen_v3_${user.email}`) || '{}');
+        const storedSeenTabs = localStorage.getItem(`manager_seen_tabs_v3_${user.email}`);
+        const currentSeenTabs = storedSeenTabs ? JSON.parse(storedSeenTabs) : { maintenance: false, properties: false, messages: false, documents: false };
+        
+        const newSeenTabs = { ...currentSeenTabs };
+        
+        // Check if any maintenance request was updated after last seen
+        if (maintenanceData.length > 0) {
+          const lastSeenMaintenance = lastSeenTimes.maintenance ? new Date(lastSeenTimes.maintenance) : new Date(0);
+          const hasNewMaintenanceUpdate = maintenanceData.some((r: MaintenanceRequestDTO) => {
+            const updatedAt = r.updatedAt ? new Date(r.updatedAt) : new Date(0);
+            return updatedAt > lastSeenMaintenance;
+          });
+          if (hasNewMaintenanceUpdate) {
+            newSeenTabs.maintenance = false;
+          }
+        }
+        
+        // Check if any property was updated after last seen
+        if (propertiesData.length > 0) {
+          const lastSeenProperties = lastSeenTimes.properties ? new Date(lastSeenTimes.properties) : new Date(0);
+          const hasNewPropertyUpdate = propertiesData.some((p: PropertyDTO) => {
+            const updatedAt = p.updatedAt ? new Date(p.updatedAt) : new Date(0);
+            return updatedAt > lastSeenProperties;
+          });
+          if (hasNewPropertyUpdate) {
+            newSeenTabs.properties = false;
+          }
+        }
+        
+        // Check messages count increase
+        const storedCounts = localStorage.getItem(`manager_counts_v3_${user.email}`);
+        const prevCounts = storedCounts ? JSON.parse(storedCounts) : { messages: 0 };
+        if (messagesData.unreadCount > prevCounts.messages) {
+          newSeenTabs.messages = false;
+        }
+        
+        setSeenTabs(newSeenTabs);
+        localStorage.setItem(`manager_seen_tabs_v3_${user.email}`, JSON.stringify(newSeenTabs));
+        localStorage.setItem(`manager_counts_v3_${user.email}`, JSON.stringify({ messages: messagesData.unreadCount }));
       } catch (err) {
         console.error('Error fetching managed properties:', err);
       } finally {
@@ -78,7 +156,7 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <Tabs value={activeTab} onValueChange={handleTabChange}>
           <TabsList className="grid w-full grid-cols-5 mb-8">
             <TabsTrigger value="overview">
               <Home className="w-4 h-4 mr-2" />
@@ -87,18 +165,38 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
             <TabsTrigger value="maintenance">
               <Wrench className="w-4 h-4 mr-2" />
               Maintenance
+              {pendingMaintenanceCount > 0 && !seenTabs.maintenance && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                  {pendingMaintenanceCount}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger value="properties">
               <Building2 className="w-4 h-4 mr-2" />
               Properties
+              {managedPropertiesCount > 0 && !seenTabs.properties && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                  {managedPropertiesCount}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger value="messages">
               <MessageSquare className="w-4 h-4 mr-2" />
               Messages
+              {unreadMessages > 0 && !seenTabs.messages && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                  {unreadMessages}
+                </span>
+              )}
             </TabsTrigger>
-            <TabsTrigger value="documents">
+            <TabsTrigger value="documents" onClick={() => handleTabChange('documents')}>
               <FileText className="w-4 h-4 mr-2" />
               Documents
+              {unreadDocuments > 0 && !seenTabs.documents && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                  {unreadDocuments}
+                </span>
+              )}
             </TabsTrigger>
           </TabsList>
 
@@ -260,7 +358,7 @@ export function PropertyManagerDashboard({ user, onLogout }: PropertyManagerDash
 
           {/* Properties Tab */}
           <TabsContent value="properties">
-            <AllProperties />
+            <AllProperties userEmail={user.email} />
           </TabsContent>
 
           {/* Messages Tab */}

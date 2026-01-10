@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -23,6 +24,14 @@ import com.rentmate.models.Payment.PaymentStatus;
  */
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
+
+    // ========== PENDING PAYMENTS BY STATUS ==========
+
+    /**
+     * Find all pending payments ordered by due date.
+     * Used for payment reminder scheduler.
+     */
+    List<Payment> findByPaymentStatusOrderByPaymentDueDateAsc(PaymentStatus status);
 
     // ========== TENANT QUERIES ==========
 
@@ -120,6 +129,20 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
      * Find all payments for a specific lease.
      */
     List<Payment> findByLeaseLeaseIdOrderByPaymentDueDateDesc(Long leaseId);
+
+    /**
+     * Find pending payments for a specific lease.
+     * Used when removing a tenant to delete unpaid payments.
+     */
+    List<Payment> findByLeaseLeaseIdAndPaymentStatus(Long leaseId, PaymentStatus status);
+
+    /**
+     * Delete all pending payments for a lease.
+     * Used when a tenant is removed before lease completion.
+     */
+    @Modifying
+    @Query("DELETE FROM Payment p WHERE p.lease.leaseId = :leaseId AND p.paymentStatus = :status")
+    void deleteByLeaseIdAndStatus(@Param("leaseId") Long leaseId, @Param("status") PaymentStatus status);
 
     // ========== PROPERTY QUERIES ==========
 

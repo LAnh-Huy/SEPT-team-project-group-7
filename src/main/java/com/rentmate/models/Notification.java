@@ -41,6 +41,10 @@ public class Notification {
         MAINTENANCE_REMINDER,
         MESSAGE,
         LEASE_EXPIRING,
+        LEASE_STARTED,
+        LEASE_TERMINATED,
+        PROPERTY_ASSIGNED,
+        DOCUMENT_UPLOADED,
         CUSTOM_REMINDER,
         OTHER
     }

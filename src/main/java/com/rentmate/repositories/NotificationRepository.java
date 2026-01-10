@@ -40,6 +40,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     long countByUserUserIdAndIsReadFalse(Long userId);
     
     /**
+     * Count unread notifications for a user by type
+     */
+    long countByUserUserIdAndIsReadFalseAndNotificationType(Long userId, NotificationType type);
+    
+    /**
      * Mark all notifications as read for a user
      */
     @Modifying

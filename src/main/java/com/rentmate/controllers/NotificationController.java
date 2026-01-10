@@ -93,6 +93,20 @@ public class NotificationController {
     }
 
     /**
+     * Get count of unread document notifications
+     * GET /api/notifications/documents/unread/count?email=user@email.com
+     */
+    @GetMapping("/documents/unread/count")
+    public ResponseEntity<Map<String, Long>> getUnreadDocumentCount(@RequestParam String email) {
+        try {
+            long count = notificationService.countUnreadDocumentNotifications(email);
+            return ResponseEntity.ok(Map.of("count", count));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
+
+    /**
      * Get recent notifications (limited)
      * GET /api/notifications/recent?email=user@email.com&limit=10
      */

@@ -1,5 +1,7 @@
 package com.rentmate.config;
 
+import java.nio.file.Paths;
+
 import org.springframework.context.annotation.Configuration;
 import org.springframework.lang.NonNull;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -27,17 +29,25 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(@NonNull ResourceHandlerRegistry registry) {
+        // Get the absolute path to the project directory
+        String projectPath = Paths.get("").toAbsolutePath().toString();
+        
         // Map URL pattern /img/** to physical folder src/main/resources/img/
         // For example: /img/properties/photo.jpg -> src/main/resources/img/properties/photo.jpg
         registry.addResourceHandler("/img/**")
-                .addResourceLocations("file:src/main/resources/img/")
+                .addResourceLocations("file:" + projectPath + "/src/main/resources/img/")
                 // Cache images for 1 hour (3600 seconds) to reduce server load
                 // Browsers will store the image locally and reuse it instead of downloading again
                 .setCachePeriod(3600);
         // Serve uploaded documents from src/main/resources/docs/
         // Example: /docs/manual.pdf -> src/main/resources/docs/manual.pdf
         registry.addResourceHandler("/docs/**")
-            .addResourceLocations("file:src/main/resources/docs/")
+            .addResourceLocations("file:" + projectPath + "/src/main/resources/docs/")
+            .setCachePeriod(3600);
+        // Serve uploaded files (proof of payments, etc.) from uploads/
+        // Example: /uploads/payments/1/proof_123.jpg -> uploads/payments/1/proof_123.jpg
+        registry.addResourceHandler("/uploads/**")
+            .addResourceLocations("file:" + projectPath + "/uploads/")
             .setCachePeriod(3600);
     }
 }

@@ -2,6 +2,7 @@ package com.rentmate.services;
 
 import java.util.List;
 
+import com.rentmate.dto.property.AssignTenantRequest;
 import com.rentmate.dto.property.CreatePropertyRequest;
 import com.rentmate.dto.property.PropertyDTO;
 
@@ -79,4 +80,10 @@ public interface PropertyService {
 
     // Get all properties managed by a specific property manager
     List<PropertyDTO> getPropertiesByManagerId(Long managerId);
+
+    // Assign a tenant to a property (creates lease agreement and first payment)
+    PropertyDTO assignTenant(Long propertyId, Long landlordId, AssignTenantRequest request);
+
+    // Remove a tenant from a property (terminates lease, changes status to AVAILABLE)
+    PropertyDTO removeTenant(Long propertyId, Long landlordId);
 }

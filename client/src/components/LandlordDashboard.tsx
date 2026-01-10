@@ -3,14 +3,14 @@ import { User } from '../App';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus, Loader2, Wrench } from 'lucide-react';
+import { Home, MessageSquare, Building2, FileText, DollarSign, LogOut, Plus, Loader2, Wrench, Users } from 'lucide-react';
 import { PropertyManagement } from './landlord/PropertyManagement';
 import { LandlordMaintenance } from './landlord/LandlordMaintenance';
 import { PaymentOverview } from './landlord/PaymentOverview';
 import { MessagingCenter } from './MessagingCenter';
 import { DocumentViewer } from './DocumentViewer';
 import { NotificationPanel } from './NotificationPanel';
-import { api, PropertyDTO, PaymentSummaryDTO } from '../lib/api';
+import { api, PropertyDTO, PaymentSummaryDTO, LeaseDTO } from '../lib/api';
 
 interface LandlordDashboardProps {
   user: User;
@@ -23,20 +23,91 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
   const [loading, setLoading] = useState(true);
   const [pendingMaintenance, setPendingMaintenance] = useState(0);
   const [paymentSummary, setPaymentSummary] = useState<PaymentSummaryDTO | null>(null);
+  const [leases, setLeases] = useState<LeaseDTO[]>([]);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  const [unreadDocuments, setUnreadDocuments] = useState(0);
+  const [maintenanceRequests, setMaintenanceRequests] = useState<any[]>([]);
+  
+  // Track seen/unseen state for tab badges (false = not seen = show badge)
+  // Use v3 key to reset old localStorage data
+  const [seenTabs, setSeenTabs] = useState<Record<string, boolean>>(() => {
+    const stored = localStorage.getItem(`landlord_seen_tabs_v3_${user.email}`);
+    return stored ? JSON.parse(stored) : { maintenance: false, payments: false, messages: false, documents: false };
+  });
+
+  // Mark tab as seen when clicked and record the current timestamp
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    if (['maintenance', 'payments', 'messages', 'documents'].includes(tab)) {
+      const newSeenTabs = { ...seenTabs, [tab]: true };
+      setSeenTabs(newSeenTabs);
+      localStorage.setItem(`landlord_seen_tabs_v3_${user.email}`, JSON.stringify(newSeenTabs));
+      // Record when this tab was last seen
+      const lastSeenTimes = JSON.parse(localStorage.getItem(`landlord_last_seen_v3_${user.email}`) || '{}');
+      lastSeenTimes[tab] = new Date().toISOString();
+      localStorage.setItem(`landlord_last_seen_v3_${user.email}`, JSON.stringify(lastSeenTimes));
+    }
+  };
   
   // Fetch landlord's properties from API
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [propertiesData, maintenanceCount, paymentSum] = await Promise.all([
+        const [propertiesData, maintenanceData, paymentSum, leasesData, messagesData, documentsData] = await Promise.all([
           api.properties.getMyProperties(user.email),
-          api.maintenance.getPendingCount(user.email).catch(() => ({ count: 0 })),
-          api.payments.getLandlordSummary(user.email).catch(() => null)
+          api.maintenance.getLandlordRequests(user.email).catch(() => []),
+          api.payments.getLandlordSummary(user.email).catch(() => null),
+          api.properties.getMyLeases(user.email).catch(() => []),
+          api.messages.getUnreadCount(user.email).catch(() => ({ unreadCount: 0 })),
+          api.notifications.getUnreadDocumentCount(user.email).catch(() => ({ count: 0 }))
         ]);
         setProperties(propertiesData);
-        setPendingMaintenance(maintenanceCount.count);
+        setMaintenanceRequests(maintenanceData);
+        const pendingCount = maintenanceData.filter((r: any) => r.status !== 'COMPLETED' && r.status !== 'CANCELLED').length;
+        setPendingMaintenance(pendingCount);
         setPaymentSummary(paymentSum);
+        setLeases(leasesData);
+        setUnreadMessages(messagesData.unreadCount);
+        setUnreadDocuments(documentsData.count);
+        
+        // Get last seen times
+        const lastSeenTimes = JSON.parse(localStorage.getItem(`landlord_last_seen_v3_${user.email}`) || '{}');
+        const storedSeenTabs = localStorage.getItem(`landlord_seen_tabs_v3_${user.email}`);
+        const currentSeenTabs = storedSeenTabs ? JSON.parse(storedSeenTabs) : { maintenance: false, payments: false, messages: false, documents: false };
+        
+        const newSeenTabs = { ...currentSeenTabs };
+        
+        // Check if any maintenance request was updated after last seen
+        if (maintenanceData.length > 0) {
+          const lastSeenMaintenance = lastSeenTimes.maintenance ? new Date(lastSeenTimes.maintenance) : new Date(0);
+          const hasNewMaintenanceUpdate = maintenanceData.some((r: any) => {
+            const updatedAt = r.updatedAt ? new Date(r.updatedAt) : new Date(0);
+            return updatedAt > lastSeenMaintenance;
+          });
+          if (hasNewMaintenanceUpdate) {
+            newSeenTabs.maintenance = false;
+          }
+        }
+        
+        // Check payments - if count changed or new payments
+        const storedCounts = localStorage.getItem(`landlord_counts_v3_${user.email}`);
+        const prevCounts = storedCounts ? JSON.parse(storedCounts) : { payments: 0, messages: 0 };
+        if ((paymentSum?.pendingCount || 0) !== prevCounts.payments) {
+          newSeenTabs.payments = false;
+        }
+        
+        // Check messages count increase
+        if (messagesData.unreadCount > prevCounts.messages) {
+          newSeenTabs.messages = false;
+        }
+        
+        setSeenTabs(newSeenTabs);
+        localStorage.setItem(`landlord_seen_tabs_v3_${user.email}`, JSON.stringify(newSeenTabs));
+        localStorage.setItem(`landlord_counts_v3_${user.email}`, JSON.stringify({ 
+          payments: paymentSum?.pendingCount || 0, 
+          messages: messagesData.unreadCount 
+        }));
       } catch (err) {
         console.error('Error fetching data:', err);
       } finally {
@@ -49,7 +120,9 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
   // Calculate stats from real data
   const totalProperties = properties.length;
   const availableProperties = properties.filter(p => p.availabilityStatus === 'AVAILABLE').length;
+  const rentedProperties = properties.filter(p => p.availabilityStatus === 'RENTED').length;
   const monthlyRevenue = properties.reduce((sum, p) => sum + p.monthlyRent, 0);
+  const activeLeases = leases.filter(l => l.leaseStatus === 'ACTIVE');
 
   // Helper to get full image URL - prepends backend URL for relative paths
   const getImageUrl = (url: string | null | undefined): string => {
@@ -87,7 +160,7 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <Tabs value={activeTab} onValueChange={handleTabChange}>
           <TabsList className="grid w-full grid-cols-6 mb-8">
             <TabsTrigger value="overview">
               <Home className="w-4 h-4 mr-2" />
@@ -100,8 +173,8 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
             <TabsTrigger value="maintenance">
               <Wrench className="w-4 h-4 mr-2" />
               Maintenance
-              {pendingMaintenance > 0 && (
-                <span className="ml-1 px-1.5 py-0.5 text-xs bg-orange-500 text-white rounded-full">
+              {pendingMaintenance > 0 && !seenTabs.maintenance && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
                   {pendingMaintenance}
                 </span>
               )}
@@ -109,14 +182,29 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
             <TabsTrigger value="payments">
               <DollarSign className="w-4 h-4 mr-2" />
               Payments
+              {paymentSummary && paymentSummary.pendingCount > 0 && !seenTabs.payments && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                  {paymentSummary.pendingCount}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger value="messages">
               <MessageSquare className="w-4 h-4 mr-2" />
               Messages
+              {unreadMessages > 0 && !seenTabs.messages && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                  {unreadMessages}
+                </span>
+              )}
             </TabsTrigger>
-            <TabsTrigger value="documents">
+            <TabsTrigger value="documents" onClick={() => handleTabChange('documents')}>
               <FileText className="w-4 h-4 mr-2" />
               Documents
+              {unreadDocuments > 0 && !seenTabs.documents && (
+                <span className="ml-2 px-2 py-0.5 text-xs font-bold rounded-full" style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                  {unreadDocuments}
+                </span>
+              )}
             </TabsTrigger>
           </TabsList>
 
@@ -151,8 +239,8 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
                   <CardDescription>Current status</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-3xl">50%</p>
-                  <p className="text-xs text-gray-600 mt-2">{totalProperties - availableProperties} of {totalProperties} rented</p>
+                  <p className="text-3xl">{totalProperties > 0 ? Math.round((rentedProperties / totalProperties) * 100) : 0}%</p>
+                  <p className="text-xs text-gray-600 mt-2">{rentedProperties} of {totalProperties} rented</p>
                 </CardContent>
               </Card>
 
@@ -282,6 +370,46 @@ export function LandlordDashboard({ user, onLogout }: LandlordDashboardProps) {
                     <p className="text-sm text-gray-500 text-center py-4">No payment data available</p>
                   )}
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Active Leases */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="w-5 h-5 text-green-600" />
+                  Active Leases
+                </CardTitle>
+                <CardDescription>{activeLeases.length} active lease agreement(s)</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {activeLeases.length === 0 ? (
+                  <p className="text-sm text-gray-500 text-center py-4">No active leases. Assign tenants to your properties to create leases.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {activeLeases.slice(0, 5).map((lease) => (
+                      <div key={lease.leaseId} className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{lease.propertyName}</p>
+                          <p className="text-xs text-gray-600">Tenant: {lease.tenantName}</p>
+                          <div className="flex items-center gap-4 mt-1 text-xs text-gray-500">
+                            <span>${lease.monthlyRent.toLocaleString()}/mo</span>
+                            <span>•</span>
+                            <span>{new Date(lease.startDate).toLocaleDateString()} - {new Date(lease.endDate).toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                        <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">
+                          Active
+                        </span>
+                      </div>
+                    ))}
+                    {activeLeases.length > 5 && (
+                      <p className="text-xs text-center text-gray-500">
+                        And {activeLeases.length - 5} more lease(s)...
+                      </p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

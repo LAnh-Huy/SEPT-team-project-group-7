@@ -188,6 +188,39 @@ public class UserController {
         }
     }
 
+    /**
+     * Get all active users (for tenant assignment dropdown).
+     * Used by landlords when assigning tenants to properties.
+     * Returns all users so landlord can assign any user as a tenant.
+     */
+    @GetMapping("/tenants")
+    public ResponseEntity<List<Map<String, Object>>> getTenants() {
+        try {
+            List<User> allUsers = userRepository.findAll();
+            List<Map<String, Object>> tenants = allUsers.stream()
+                    .filter(user -> Boolean.TRUE.equals(user.getIsActive()))
+                    .map(user -> {
+                        String firstName = user.getFirstName() != null ? user.getFirstName().trim() : "";
+                        String lastName = user.getLastName() != null ? user.getLastName().trim() : "";
+                        String fullName = (firstName + " " + lastName).trim();
+                        
+                        java.util.Map<String, Object> result = new java.util.HashMap<>();
+                        result.put("id", user.getUserId());
+                        result.put("email", user.getEmail() != null ? user.getEmail() : "");
+                        result.put("firstName", firstName);
+                        result.put("lastName", lastName);
+                        result.put("fullName", fullName);
+                        return result;
+                    })
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(tenants);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(List.of(Map.of("error", e.getMessage() != null ? e.getMessage() : "Unknown error")));
+        }
+    }
+
     @GetMapping("/profile")
     public ResponseEntity<UserProfileResponseDto> getCurrentUserProfile() {
         try {
